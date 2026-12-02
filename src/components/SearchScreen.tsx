@@ -281,7 +281,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
 
   // 样式变量
   const isGlass = !isNeu;
-  const overlayBg = isGlass
+  const backdrop = isGlass
     ? 'bg-black/30 backdrop-blur-2xl'
     : 'bg-[#e8edf5]';
   const inputBar = isOutline
@@ -318,11 +318,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
       role="dialog"
       aria-label="专用搜索"
       aria-modal={!enginePanelOpen}
-      className={`fixed z-[500] flex flex-col overflow-hidden ${overlayBg}`}
-      style={{
-        left: visual.left, top: visual.top, width: visual.width, height: visual.height,
-        ...(isGlass ? { backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)' } : {}),
-      }}
+      className="fixed inset-0 z-[500]"
       onClick={(e) => { if (e.target === e.currentTarget) closeSearch(); }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !enginePanelOpen && !e.nativeEvent.isComposing) closeSearch();
@@ -332,8 +328,16 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
       onPointerUp={(e) => e.stopPropagation()}
       onPointerCancel={(e) => e.stopPropagation()}
     >
-      <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3"
+      {/* 键盘只约束输入框和列表。背景铺满页面，避免视口缩短时露出一条底色。 */}
+      <div aria-hidden="true" data-search-backdrop="true"
+        className={`pointer-events-none absolute inset-0 min-h-[100lvh] ${backdrop}`}
+        style={isGlass ? { backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)' } : undefined} />
+      <div className="absolute flex min-h-0 max-w-xl -translate-x-1/2 flex-col gap-3 overflow-hidden"
         style={{
+          left: visual.left + visual.width / 2,
+          top: visual.top,
+          width: visual.width,
+          height: visual.height,
           paddingTop: `max(env(safe-area-inset-top, 0px), ${visual.height < 420 ? 12 : 40}px)`,
           paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
           paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
