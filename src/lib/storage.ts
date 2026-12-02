@@ -3,6 +3,7 @@ import type { DesktopData, SyncConfig, WidgetType } from '@/types';
 import { CURRENT_DESKTOP_VERSION, parseDesktopData, privacyVaultSchema } from './desktopSchema';
 import { findFirstAvailableSlot, LAYOUT_LIMITS, normalizeDesktopColumnCount } from './layoutEngine';
 import { normalizeOrientationSettings } from './orientationLayout';
+import { normalizeWallpaperBlur } from './wallpaperBlur';
 import { createWidgetItem, getWidgetConfig } from './widgetConfig';
 import { BUILTIN_DESKTOP_PAGES, BUILTIN_DESKTOP_SETTINGS } from './builtinDesktopData';
 
@@ -332,6 +333,7 @@ export function loadSettings(): import('@/types').DesktopSettings {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       delete parsed.pixabayKey; // 已移除共享/客户端壁纸 API Key 方案
       const settings = { ...DEFAULT_SETTINGS, ...parsed } as import('@/types').DesktopSettings;
+      if (parsed.bgBlurPx !== undefined) settings.bgBlurPx = normalizeWallpaperBlur(parsed.bgBlurPx);
       settings.cols = normalizeDesktopColumnCount(Number(parsed.cols ?? DEFAULT_SETTINGS.cols));
       settings.portraitCols = parsed.portraitCols === undefined
         ? undefined

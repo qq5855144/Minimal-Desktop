@@ -118,6 +118,7 @@ export interface DesktopSettings {
   bgImage?: string;        // URL / blob URL；本地文件本体持久化在 IndexedDB
   bgVideo?: string;        // URL / blob URL；本地文件本体持久化在 IndexedDB
   bgType?: 'image' | 'video' | 'default';
+  bgBlurPx?: number;
   style: DesktopStyle;
   iconSize: number;        // 默认 46
   iconRadiusPct: number;   // 图标圆角百分比，默认 25，范围 0-50

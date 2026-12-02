@@ -12,6 +12,7 @@ import { DEFAULT_BG_IMAGE, defaultDesktopData } from '@/lib/storage';
 import { normalizeHttpUrl } from '@/lib/urlSafety';
 import { deepClone } from '@/lib/utils/deepClone';
 import { clearVideoDB, saveVideoDB, VIDEO_MAX_BYTES } from '@/lib/videoStorage';
+import { MAX_WALLPAPER_BLUR_PX, normalizeWallpaperBlur } from '@/lib/wallpaperBlur';
 import { clearWallpaperDB, saveWallpaperDB, WALLPAPER_MAX_BYTES } from '@/lib/wallpaperStorage';
 import type { DesktopColumnCount, DesktopSettings, DesktopStyle, SearchBarStyle } from '@/types';
 import SystemSheet from './SystemSheet';
@@ -117,7 +118,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ open, onClose, onOpenDrive 
   const t = getPanelTheme(isNeu);
 
   const updateBackground = useCallback((
-    next: Pick<DesktopSettings, 'bgImage' | 'bgVideo' | 'bgType'>,
+    next: Pick<DesktopSettings, 'bgImage' | 'bgVideo' | 'bgType' | 'bgBlurPx'>,
   ) => {
     const retained = new Set([next.bgImage, next.bgVideo]);
     const disposableUrls = [settings.bgImage, settings.bgVideo].filter(
@@ -242,7 +243,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ open, onClose, onOpenDrive 
   }, [updateBackground]);
 
   const handleClearBg = useCallback(() => {
-    updateBackground({ bgImage: DEFAULT_BG_IMAGE, bgVideo: undefined, bgType: 'image' });
+    updateBackground({ bgImage: DEFAULT_BG_IMAGE, bgVideo: undefined, bgType: 'image', bgBlurPx: 0 });
     clearVideoDB(); // 同步清除 IndexedDB 中的视频
     clearWallpaperDB();
     toast.success('已恢复默认壁纸');
@@ -454,6 +455,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
 
   // ── 背景设置面板 ──
   const renderBg = () => {
+    const blurRadius = normalizeWallpaperBlur(settings.bgBlurPx);
     const categories: { id: BgCategory; label: string }[] = [
       { id: 'bing',    label: '必应每日' },
       { id: 'nature',  label: '自然风景' },
@@ -589,6 +591,21 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
 
         {/* 可滚动壁纸区 */}
         <div className="flex-1 overflow-y-auto px-5 min-h-0 pb-2">
+          <label className={`mb-3 block rounded-xl border px-3 py-2 ${t.itemBg} ${t.itemBorder}`}>
+            <span className="flex items-center justify-between gap-2 text-xs font-medium">
+              <span className={t.textPrimary}>高斯模糊</span>
+              <span aria-hidden="true" className={blurRadius ? 'text-primary' : t.textMuted}>
+                {blurRadius ? `${blurRadius} px` : '关闭'}
+              </span>
+            </span>
+            <input
+              type="range" min={0} max={MAX_WALLPAPER_BLUR_PX} step={1}
+              value={blurRadius}
+              aria-valuetext={blurRadius ? `${blurRadius} 像素` : '关闭'}
+              onChange={(event) => updateSettings({ bgBlurPx: event.currentTarget.valueAsNumber })}
+              className="mt-1 h-6 w-full accent-primary"
+            />
+          </label>
           {bgCat === 'bing' && bingContent}
           {bgCat !== 'bing' && (() => {
             const cat = bgCat as Exclude<BgCategory, 'bing'>;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { DesktopBackup, DesktopData, DesktopItem, DesktopSettings } from '@/types';
+import { MAX_WALLPAPER_BLUR_PX } from './wallpaperBlur';
 
 export const CURRENT_DESKTOP_VERSION = 6;
 
@@ -92,6 +93,7 @@ export const desktopSettingsSchema: z.ZodType<DesktopSettings> = z.object({
   bgImage: backgroundSource.optional(),
   bgVideo: backgroundSource.optional(),
   bgType: z.enum(['image', 'video', 'default']).optional(),
+  bgBlurPx: z.number().int().min(0).max(MAX_WALLPAPER_BLUR_PX).optional(),
   style: z.enum(['glassmorphism', 'neumorphism']),
   iconSize: z.number().finite().min(24).max(128),
   iconRadiusPct: z.number().finite().min(0).max(50),

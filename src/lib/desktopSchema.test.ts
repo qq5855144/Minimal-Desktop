@@ -73,6 +73,7 @@ describe('desktop backup schema', () => {
         rows: 8,
         bgType: 'image',
         bgImage: '__idb_wallpaper__',
+        bgBlurPx: 32,
       },
       background: {
         kind: 'image',
@@ -84,6 +85,7 @@ describe('desktop backup schema', () => {
     });
 
     expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.settings?.bgBlurPx).toBe(32);
   });
 
   it('accepts 10 desktop columns and rejects values above the supported maximum', () => {
