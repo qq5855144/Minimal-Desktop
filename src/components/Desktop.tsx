@@ -202,31 +202,6 @@ const Desktop: React.FC = () => {
     paddingBottom: 8,
   };
 
-  // 同步 <html>/<body>/#root 背景色：打开新标签页时浏览器会短暂丢弃合成层，
-  // 页面降级为纯色渲染。html 默认透明、body 默认 bg-background（近乎白色），
-  // 三层同时设为桌面底色才能彻底消除白屏闪烁。
-  useEffect(() => {
-    let bg: string;
-    if (settings.style === 'neumorphism') {
-      bg = '#e8edf5';
-    } else if (settings.bgType === 'image' || settings.bgType === 'video') {
-      bg = '#1a1a2e';
-    } else {
-      bg = 'hsl(240, 50%, 50%)';
-    }
-    const html = document.documentElement;
-    const body = document.body;
-    const appRoot = document.getElementById('root');
-    html.style.backgroundColor = bg;
-    if (body) body.style.backgroundColor = bg;
-    if (appRoot) appRoot.style.backgroundColor = bg;
-    return () => {
-      html.style.backgroundColor = '';
-      if (body) body.style.backgroundColor = '';
-      if (appRoot) appRoot.style.backgroundColor = '';
-    };
-  }, [settings.style, settings.bgType]);
-
   // Web userscripts pass clip data in the URL fragment so it is never sent to the host server.
   // Claim and remove it before opening the confirmation dialog to prevent refresh duplicates.
   const consumedWebClip = useRef(false);
