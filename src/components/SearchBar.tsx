@@ -1,7 +1,8 @@
 import { Mic, ScanLine } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
 import { useDesktop } from '@/contexts/DesktopContext';
-import { getEngineById, getEngineIconSrc } from '@/lib/searchEngines';
+import { getEngineById } from '@/lib/searchEngines';
+import SearchEngineButton from './SearchEngineButton';
 import SearchEnginePanel from './SearchEnginePanel';
 import SearchScreen from './SearchScreen';
 
@@ -9,7 +10,6 @@ import SearchScreen from './SearchScreen';
 const SearchBar: React.FC = () => {
   const [panelOpen, setPanelOpen] = useState(false);
   const [searchScreenOpen, setSearchScreenOpen] = useState(false);
-  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const { settings } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
@@ -20,14 +20,10 @@ const SearchBar: React.FC = () => {
     settings.customEngines,
     settings.deletedSearchEngineIds,
   );
-  const [iconErr, setIconErr] = useState(false);
-  const iconSrc = getEngineIconSrc(currentEngine);
 
   const openPanel = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    // 面板以整个搜索框为对齐基准：横屏扩列时也会贴着搜索框展开。
-    setAnchorRect(shellRef.current?.getBoundingClientRect() ?? null);
     setPanelOpen(true);
   }, []);
 
@@ -59,23 +55,10 @@ const SearchBar: React.FC = () => {
         data-press-intent-surface="true"
         tabIndex={0}
         aria-label="打开搜索"
-        onKeyDown={(e) => e.key === 'Enter' && setSearchScreenOpen(true)}
+        onKeyDown={(e) => e.target === e.currentTarget && e.key === 'Enter' && setSearchScreenOpen(true)}
       >
         {/* 搜索引擎图标按钮（点击不打开搜索屏，改为切换引擎面板） */}
-        <button
-          type="button"
-          onClick={openPanel}
-          aria-label="切换搜索引擎"
-          className="shrink-0 w-6 h-6 flex items-center justify-center transition-transform active:scale-90"
-        >
-          {iconSrc && !iconErr ? (
-            <img src={iconSrc} alt={currentEngine.name} width={20} height={20} className="object-contain" onError={() => setIconErr(true)} />
-          ) : (
-            <span className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-bold" style={{ background: currentEngine.color }}>
-              {currentEngine.name.slice(0, 1)}
-            </span>
-          )}
-        </button>
+        <SearchEngineButton engine={currentEngine} expanded={panelOpen} onClick={openPanel} />
 
         {/* 只读占位输入框（视觉一致，点击由父层打开搜索屏） */}
         <span className={inputCls} style={{ fontSize: 14 }}>
@@ -97,7 +80,7 @@ const SearchBar: React.FC = () => {
 
       {/* 搜索引擎切换面板 */}
       {panelOpen && (
-        <SearchEnginePanel anchorRect={anchorRect} onClose={() => setPanelOpen(false)} />
+        <SearchEnginePanel anchorRef={shellRef} onClose={() => setPanelOpen(false)} />
       )}
 
       {/* 搜索专用屏 */}

@@ -3,7 +3,8 @@ import React, { useCallback, useRef, useState } from 'react';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { useMinuteClock } from '@/hooks/use-minute-clock';
 import { openExternalUrl } from '@/lib/openExternal';
-import { buildSearchUrl, getEngineById, getEngineIconSrc } from '@/lib/searchEngines';
+import { buildSearchUrl, getEngineById } from '@/lib/searchEngines';
+import SearchEngineButton from './SearchEngineButton';
 import SearchEnginePanel from './SearchEnginePanel';
 
 // ── 农历工具 ──────────────────────────────────────────────────────────────────
@@ -42,7 +43,6 @@ const CombinedWidget: React.FC = () => {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const shellRef = useRef<HTMLFormElement>(null);
 
@@ -58,8 +58,6 @@ const CombinedWidget: React.FC = () => {
     settings.customEngines,
     settings.deletedSearchEngineIds,
   );
-  const [iconErr, setIconErr] = useState(false);
-  const iconSrc = getEngineIconSrc(currentEngine);
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -77,8 +75,6 @@ const CombinedWidget: React.FC = () => {
   const openPanel = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    // 面板以整个搜索框为对齐基准：横屏扩列时也会贴着搜索框展开。
-    setAnchorRect(shellRef.current?.getBoundingClientRect() ?? null);
     setPanelOpen(true);
   }, []);
 
@@ -113,20 +109,7 @@ const CombinedWidget: React.FC = () => {
           style={isOutline ? {} : { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}
         >
           {/* 搜索引擎图标（可点击） */}
-          <button
-            type="button"
-            onClick={openPanel}
-            aria-label="切换搜索引擎"
-            className="shrink-0 w-6 h-6 flex items-center justify-center transition-transform active:scale-90"
-          >
-            {iconSrc && !iconErr ? (
-              <img src={iconSrc} alt={currentEngine.name} width={20} height={20} className="object-contain" onError={() => setIconErr(true)} />
-            ) : (
-              <span className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-bold" style={{ background: currentEngine.color }}>
-                {currentEngine.name.slice(0, 1)}
-              </span>
-            )}
-          </button>
+          <SearchEngineButton engine={currentEngine} expanded={panelOpen} onClick={openPanel} />
 
           <input
             ref={inputRef}
@@ -152,7 +135,7 @@ const CombinedWidget: React.FC = () => {
 
       {/* 搜索引擎面板（portal 到 fixed 层） */}
       {panelOpen && (
-        <SearchEnginePanel anchorRect={anchorRect} onClose={() => setPanelOpen(false)} />
+        <SearchEnginePanel anchorRef={shellRef} onClose={() => setPanelOpen(false)} />
       )}
     </div>
   );

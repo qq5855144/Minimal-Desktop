@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { useLongPressIntent } from '@/hooks/use-long-press-intent';
-import { useViewportGeometry } from '@/hooks/use-viewport-geometry';
+import { resolveSearchEnginePanelLayout } from '@/lib/searchEnginePanelLayout';
 import {
   type AnyEngine,
   getAvailableSearchEngines,
@@ -24,8 +24,10 @@ import type { CustomSearchEngine } from '@/types';
 
 interface SearchEnginePanelProps {
   /** 搜索栏外壳（整个搜索框）的矩形：面板竖直中轴与其对齐，垂直贴其边缘弹出。 */
-  anchorRect: DOMRect | null;
+  anchorRef: React.RefObject<HTMLElement>;
+  aboveSearchScreen?: boolean;
   onClose: () => void;
+  onEngineSelected?: () => void;
 }
 
 // ── 引擎图标：内置用内联 SVG，自定义引擎用多源候选链 ───────────────────────
@@ -333,7 +335,7 @@ const EngineEditorForm: React.FC<EngineEditorFormProps> = ({
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
             placeholder="引擎名称"
-            className={`flex-1 bg-transparent text-sm outline-none pb-0.5 border-b ${isNeu ? 'text-slate-800 placeholder:text-slate-400 border-slate-200' : 'text-white placeholder:text-white/40 border-white/20'}`}
+            className={`flex-1 min-w-0 bg-transparent text-sm outline-none pb-0.5 border-b ${isNeu ? 'text-slate-800 placeholder:text-slate-400 border-slate-200' : 'text-white placeholder:text-white/40 border-white/20'}`}
             style={{ fontSize: 15 }}
           />
 
@@ -428,8 +430,9 @@ const EngineTile: React.FC<EngineTileProps> = ({ engine, active, isNeu, onSelect
         const rect = event.currentTarget.getBoundingClientRect();
         onOpenMenu(rect.left + rect.width / 2, rect.top + rect.height / 2);
       }}
-      className="search-engine-tile relative flex flex-col items-center gap-1 group py-0.5 touch-none select-none"
+      className="search-engine-tile relative flex flex-col items-center gap-1 group py-0.5 min-w-0 select-none"
       aria-label={`${engine.name}，长按可编辑或删除`}
+      aria-pressed={active}
     >
       <div className={`rounded-xl transition-all ${active ? `ring-2 ${isNeu ? 'ring-primary/70' : 'ring-white/80'} ring-offset-1 ring-offset-transparent` : ''}`}>
         <EngineIcon engine={engine} size={36} />
@@ -442,18 +445,18 @@ const EngineTile: React.FC<EngineTileProps> = ({ engine, active, isNeu, onSelect
 };
 
 // ── 主面板 ───────────────────────────────────────────────────────────────────
-const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClose }) => {
-  const { settings, updateSettings } = useDesktop();
+const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
+  anchorRef, aboveSearchScreen, onClose, onEngineSelected,
+}) => {
+  const { settings, updateSettings, viewport } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
   const [showAdd, setShowAdd] = useState(false);
   const [editingEngine, setEditingEngine] = useState<AnyEngine | null>(null);
   const [engineMenu, setEngineMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const engineMenuRef = useRef<HTMLDivElement>(null);
-  const viewport = useViewportGeometry();
-
-  // 面板弹出方向：'down'（默认向下）| 'up'（空间不足时向上）
-  const [openDir, setOpenDir] = useState<'down' | 'up'>('down');
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
+  const [contentHeight, setContentHeight] = useState(0);
 
   const currentId = settings.searchEngine ?? 'bing';
   const customEngines = settings.customEngines ?? [];
@@ -463,58 +466,32 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClo
     ? currentId
     : allEngines[0]?.id;
 
-  // 水平定位：与搜索框竖向对齐——面板竖直中轴与搜索框中轴共线；
-  // 面板比搜索框窄时居中，等宽时左右边缘同时对齐（与竖屏效果一致）。
-  const PANEL_W = Math.max(0, Math.min(
-    340,
-    viewport.visual.width - 24,
-    anchorRect?.width ?? Number.POSITIVE_INFINITY,
-  ));
-  const horizontalStyle = React.useMemo<React.CSSProperties>(() => {
-    if (!anchorRect) return { display: 'none' };
-    const desiredLeft = anchorRect.left + (anchorRect.width - PANEL_W) / 2;
-    const left = clampFloatingPosition(
-      desiredLeft,
-      PANEL_W,
-      viewport.visual.left,
-      viewport.visual.width,
-      12,
-    );
-    return { position: 'fixed', left, width: PANEL_W };
-  }, [anchorRect, PANEL_W, viewport.visual.left, viewport.visual.width]);
+  const measureAnchor = useCallback(() => {
+    const next = anchorRef.current?.getBoundingClientRect() ?? null;
+    setAnchorRect((previous) => (
+      previous?.left === next?.left && previous?.top === next?.top
+        && previous?.width === next?.width && previous?.height === next?.height
+        ? previous : next
+    ));
+    if (panelRef.current) setContentHeight(panelRef.current.scrollHeight + 2);
+  }, [anchorRef]);
 
-  // 首次渲染后测量真实高度，决定向上/向下展开
+  useLayoutEffect(measureAnchor, [measureAnchor, viewport, anchorRect, showAdd, editingEngine, allEngines.length]);
+
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !anchorRef.current || !panelRef.current) return;
+    const observer = new ResizeObserver(measureAnchor);
+    observer.observe(anchorRef.current);
+    observer.observe(panelRef.current);
+    return () => observer.disconnect();
+  }, [anchorRef, measureAnchor]);
+
+  const hasAnchor = anchorRect !== null;
   useLayoutEffect(() => {
-    if (!panelRef.current || !anchorRect) return;
-    const MARGIN = 10; // 面板与搜索框间距
-    const panelH = panelRef.current.scrollHeight;
-    const spaceBelow = viewport.visual.bottom - anchorRect.bottom - MARGIN;
-    const spaceAbove = anchorRect.top - viewport.visual.top - MARGIN;
-    // 下方放不下 且 上方空间更充裕 → 向上展开
-    setOpenDir(spaceBelow < panelH && spaceAbove > spaceBelow ? 'up' : 'down');
-  }, [anchorRect, editingEngine, showAdd, viewport.visual.bottom, viewport.visual.top]);
+    if (hasAnchor) panelRef.current?.focus({ preventScroll: true });
+  }, [hasAnchor]);
 
-  // 根据方向计算最终定位
-  const positionStyle = React.useMemo<React.CSSProperties>(() => {
-    if (!anchorRect) return {};
-    const MARGIN = 10;
-    const MAX_H = viewport.visual.height * 0.65;
-    if (openDir === 'up') {
-      // 底边贴紧搜索框顶部
-      return {
-        bottom: viewport.layout.height - anchorRect.top + MARGIN,
-        maxHeight: Math.min(MAX_H, Math.max(80, anchorRect.top - viewport.visual.top - MARGIN)),
-      };
-    }
-    // 顶边贴紧搜索框底部
-    return {
-      top: anchorRect.bottom + MARGIN,
-      maxHeight: Math.min(MAX_H, Math.max(80, viewport.visual.bottom - anchorRect.bottom - MARGIN)),
-    };
-  }, [anchorRect, openDir, viewport.layout.height, viewport.visual.bottom, viewport.visual.height, viewport.visual.top]);
-
-  // 动画类：向上/向下展开使用不同方向动画
-  const animClass = openDir === 'up' ? 'animate-drop-up' : 'animate-drop-down';
+  const placement = anchorRect && resolveSearchEnginePanelLayout(anchorRect, viewport, contentHeight);
 
   // 点击面板外部关闭
   useEffect(() => {
@@ -539,7 +516,8 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClo
   const selectEngine = useCallback((id: string) => {
     updateSettings({ searchEngine: id });
     onClose();
-  }, [updateSettings, onClose]);
+    onEngineSelected?.();
+  }, [updateSettings, onClose, onEngineSelected]);
 
   const saveEngine = useCallback((engine: CustomSearchEngine) => {
     const list = [
@@ -592,7 +570,7 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClo
   return createPortal(
     /* 透明全屏遮罩，捕获点击关闭 */
     <div
-      className="fixed z-[200]"
+      className={`fixed ${aboveSearchScreen ? 'z-[510]' : 'z-[200]'}`}
       style={{
         left: viewport.visual.left,
         top: viewport.visual.top,
@@ -608,11 +586,16 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClo
       {/* 面板本体：测量高度后动态决定向上/向下展开 */}
       <div
         ref={panelRef}
-        className={`rounded-2xl overflow-hidden ${animClass}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="选择搜索引擎"
+        tabIndex={-1}
+        className={`fixed overflow-y-auto overscroll-contain rounded-2xl outline-none ${placement?.upward ? 'animate-drop-up' : 'animate-drop-down'}`}
         style={{
-          ...horizontalStyle,
-          ...positionStyle,
-          overflowY: 'auto',
+          display: placement ? undefined : 'none',
+          left: placement?.left,
+          width: placement?.width,
+          ...placement?.position,
           background: isNeu ? '#e8edf5' : 'rgba(28,28,32,0.94)',
           backdropFilter: isNeu ? undefined : 'blur(24px)',
           WebkitBackdropFilter: isNeu ? undefined : 'blur(24px)',
@@ -642,14 +625,15 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClo
               <button
                 type="button"
                 onClick={onClose}
+                aria-label="关闭搜索引擎池"
                 className={`${isNeu ? 'text-slate-400 hover:text-slate-700' : 'text-white/40 hover:text-white/70'} transition-colors`}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* 引擎网格：6列紧凑排列 */}
-            <div className="grid grid-cols-6 gap-y-2 gap-x-0.5">
+            <div className="grid gap-x-0.5 gap-y-2"
+              style={{ gridTemplateColumns: `repeat(${placement?.columns ?? 1}, minmax(0, 1fr))` }}>
               {allEngines.map((eng) => {
                 return (
                   <EngineTile
@@ -687,29 +671,33 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({ anchorRect, onClo
       </div>
 
       {engineMenu && (() => {
-        const menuWidth = 152;
-        const menuHeight = 94;
+        const menuWidth = Math.min(152, viewport.visual.width);
+        const menuHeight = Math.min(100, viewport.visual.height);
         const left = clampFloatingPosition(
           engineMenu.x,
           menuWidth,
           viewport.visual.left,
           viewport.visual.width,
+          Math.min(8, (viewport.visual.width - menuWidth) / 2),
         );
         const top = clampFloatingPosition(
           engineMenu.y,
           menuHeight,
           viewport.visual.top,
           viewport.visual.height,
+          Math.min(8, (viewport.visual.height - menuHeight) / 2),
         );
         return (
           <div
             ref={engineMenuRef}
             role="menu"
             aria-label="搜索引擎操作"
-            className="fixed z-[210] w-[152px] rounded-2xl overflow-hidden shadow-2xl animate-scale-in p-1.5"
+            className="fixed z-[210] rounded-2xl overflow-y-auto overscroll-contain shadow-2xl animate-scale-in p-1.5"
             style={{
               left,
               top,
+              width: menuWidth,
+              maxHeight: menuHeight,
               background: isNeu ? '#e8edf5' : 'rgba(30,30,40,0.94)',
               backdropFilter: isNeu ? undefined : 'blur(24px)',
               WebkitBackdropFilter: isNeu ? undefined : 'blur(24px)',

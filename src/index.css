@@ -32,7 +32,7 @@
   -webkit-user-select: none !important;
   user-select: none !important;
   -webkit-user-drag: none;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .search-engine-tile img,

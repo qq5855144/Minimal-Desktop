@@ -11,11 +11,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { openExternalUrl } from '@/lib/openExternal';
-import { buildSearchUrl, getEngineById, getEngineIconSrc } from '@/lib/searchEngines';
+import { buildSearchUrl, getEngineById } from '@/lib/searchEngines';
 import {
   fetchSandboxedBaiduSuggest,
   normalizeSuggestionList,
 } from '@/lib/searchSuggestions';
+import SearchEngineButton from './SearchEngineButton';
+import SearchEnginePanel from './SearchEnginePanel';
 
 // ── 历史记录工具 ──────────────────────────────────────────────────────────────
 const HISTORY_KEY = 'search-history';
@@ -112,15 +114,18 @@ interface SearchScreenProps {
 
 // ── 主组件 ───────────────────────────────────────────────────────────────────
 const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery = '' }) => {
-  const { settings } = useDesktop();
+  const { settings, viewport } = useDesktop();
   const [query, setQuery] = useState(initialQuery);
   const [suggests, setSuggests] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>([]);
+  const [enginePanelOpen, setEnginePanelOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchBarRef = useRef<HTMLDivElement>(null);
+  const engineButtonRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const [iconErr, setIconErr] = useState(false);
 
   const isNeu = settings.style === 'neumorphism';
   const isOutline = settings.searchBarStyle === 'outline';
@@ -129,7 +134,27 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
     settings.customEngines,
     settings.deletedSearchEngineIds,
   );
-  const iconSrc = getEngineIconSrc(currentEngine);
+  const { visual } = viewport;
+
+  const closeSearch = useCallback(() => {
+    setEnginePanelOpen(false);
+    onClose();
+  }, [onClose]);
+
+  const openEnginePanel = useCallback(() => {
+    clearTimeout(focusTimer.current);
+    inputRef.current?.blur();
+    setEnginePanelOpen(true);
+  }, []);
+
+  const closeEnginePanel = useCallback(() => {
+    setEnginePanelOpen(false);
+    engineButtonRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const focusSearchInput = useCallback(() => {
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
 
   // 浏览器返回键 → 关闭搜索屏回到桌面
   // 原理：open=true 时向 history 栈 push 一条记录，监听 popstate；
@@ -152,12 +177,12 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
     const onPopState = () => {
       if (pushedRef.current) {
         pushedRef.current = false;
-        onClose();
+        closeSearch();
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [onClose]);
+  }, [closeSearch]);
 
   // 打开时刷新历史 & 聚焦
   useEffect(() => {
@@ -165,8 +190,8 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
     setHistory(loadHistory());
     setQuery(initialQuery);
     setSuggests([]);
-    const focusTimer = setTimeout(() => inputRef.current?.focus(), 80);
-    return () => clearTimeout(focusTimer);
+    focusTimer.current = setTimeout(() => inputRef.current?.focus(), 80);
+    return () => clearTimeout(focusTimer.current);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 原生 touch 事件拦截（防御性）：经 Portal 渲染后覆盖层已脱离 swipeContainerRef
@@ -228,8 +253,8 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
       : buildSearchUrl(currentEngine, t);
     openExternalUrl(url);
     setHistory(loadHistory());
-    onClose();
-  }, [currentEngine, onClose]);
+    closeSearch();
+  }, [currentEngine, closeSearch]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,12 +285,12 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
     ? 'bg-black/30 backdrop-blur-2xl'
     : 'bg-[#e8edf5]';
   const inputBar = isOutline
-    ? `flex h-[42px] items-center gap-2 rounded-[12px] border-2 bg-transparent px-3 ${
+    ? `flex h-11 items-center gap-1 rounded-[12px] border-2 bg-transparent px-3 ${
       isGlass ? 'border-white/90 shadow-[0_4px_14px_rgba(0,0,0,0.10)]' : 'border-slate-400/80'
     }`
     : isGlass
-      ? 'flex h-[42px] items-center gap-2 rounded-full bg-white/25 px-3 shadow-lg'
-      : 'flex h-[42px] items-center gap-2 rounded-full px-3 neu-raised-focused';
+      ? 'flex h-11 items-center gap-1 rounded-full bg-white/25 px-3 shadow-lg'
+      : 'flex h-11 items-center gap-1 rounded-full px-3 neu-raised-focused';
   const inputCls = isGlass
     ? 'flex-1 min-w-0 bg-transparent text-white placeholder:text-white/50 outline-none text-sm'
     : 'flex-1 min-w-0 bg-transparent text-slate-700 placeholder:text-slate-400 outline-none text-sm';
@@ -290,28 +315,35 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
     <div
       ref={overlayRef}
       data-search-overlay="true"
-      className={`fixed inset-0 z-[500] flex flex-col rounded-none ${overlayBg}`}
-      style={isGlass ? { backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)', borderRadius: 0 } : { borderRadius: 0 }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      role="dialog"
+      aria-label="专用搜索"
+      aria-modal={!enginePanelOpen}
+      className={`fixed z-[500] flex flex-col overflow-hidden ${overlayBg}`}
+      style={{
+        left: visual.left, top: visual.top, width: visual.width, height: visual.height,
+        ...(isGlass ? { backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)' } : {}),
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget) closeSearch(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !enginePanelOpen && !e.nativeEvent.isComposing) closeSearch();
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerMove={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
       onPointerCancel={(e) => e.stopPropagation()}
     >
-      <div className="flex flex-col w-full max-w-xl mx-auto px-4 pt-12 gap-4 flex-1 min-h-0">
+      <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3"
+        style={{
+          paddingTop: `max(env(safe-area-inset-top, 0px), ${visual.height < 420 ? 12 : 40}px)`,
+          paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
+        }}>
         {/* 搜索栏 */}
-        <form onSubmit={handleSubmit}>
-          <div className={inputBar} style={isGlass && !isOutline ? { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' } : {}}>
-            {/* 引擎图标 */}
-            <span className="shrink-0 w-6 h-6 flex items-center justify-center">
-              {iconSrc && !iconErr ? (
-                <img src={iconSrc} alt={currentEngine.name} width={22} height={22} className="object-contain" onError={() => setIconErr(true)} />
-              ) : (
-                <span className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-bold" style={{ background: currentEngine.color }}>
-                  {currentEngine.name.slice(0, 1)}
-                </span>
-              )}
-            </span>
+        <form className="shrink-0" onSubmit={handleSubmit}>
+          <div ref={searchBarRef} className={inputBar}
+            style={isGlass && !isOutline ? { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' } : undefined}>
+            <SearchEngineButton ref={engineButtonRef} engine={currentEngine}
+              expanded={enginePanelOpen} largeTarget onClick={openEnginePanel} />
 
             <input
               ref={inputRef}
@@ -322,7 +354,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索或输入网址后回车"
               className={inputCls}
-              style={{ fontSize: 14 }}
+              style={{ fontSize: 16 }}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="none"
@@ -332,8 +364,8 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
             {/* 右侧唯一 × 按钮：有内容=清空，无内容=关闭搜索屏 */}
             <button
               type="button"
-              onClick={() => (query ? setQuery('') : onClose())}
-              className={actionCls}
+              onClick={() => (query ? setQuery('') : closeSearch())}
+              className={`${actionCls} -mr-2 flex h-10 w-10 items-center justify-center`}
               aria-label={query ? '清空输入' : '关闭搜索'}
             >
               <X className="w-5 h-5" />
@@ -343,7 +375,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
 
         {/* 内容区：建议 / 历史 */}
         <div
-          className="flex-1 overflow-y-auto min-h-0 scrollbar-none space-y-2 pb-8 px-3 py-1"
+          className="flex-1 overflow-y-auto overscroll-contain min-h-0 scrollbar-none space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))] px-2 pt-1"
           onTouchMove={(e) => e.stopPropagation()}
         >
           {query.trim() ? (
@@ -417,6 +449,10 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ open, onClose, initialQuery
           )}
         </div>
       </div>
+      {enginePanelOpen && (
+        <SearchEnginePanel anchorRef={searchBarRef} aboveSearchScreen onClose={closeEnginePanel}
+          onEngineSelected={focusSearchInput} />
+      )}
     </div>,
     document.body,
   );
