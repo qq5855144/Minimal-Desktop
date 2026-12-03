@@ -6,7 +6,7 @@ export type WallpaperEdgeColors = readonly [top: RGB, bottom: RGB];
 export type WallpaperMedia = HTMLImageElement | HTMLVideoElement;
 
 // Match the colors of the bundled wallpaper while the selected media is loading.
-export const DEFAULT_WALLPAPER_EDGES: WallpaperEdgeColors = [[7, 94, 159], [54, 145, 218]];
+export const DEFAULT_WALLPAPER_EDGES: WallpaperEdgeColors = [[18, 97, 145], [47, 119, 185]];
 export const GRADIENT_EDGES: WallpaperEdgeColors = [[133, 163, 224], [82, 177, 224]];
 export const NEUMORPHISM_EDGES: WallpaperEdgeColors = [[232, 237, 245], [232, 237, 245]];
 

@@ -286,7 +286,7 @@ export function clearSyncConfig(): void {
 const SETTINGS_KEY = 'ios_desktop_settings';
 
 // 内置默认壁纸（本地资源，导出供其他模块引用）
-export const DEFAULT_BG_IMAGE = `${import.meta.env.BASE_URL}images/wallpaper-default.webp`;
+export const DEFAULT_BG_IMAGE = `${import.meta.env.BASE_URL}images/wallpaper-default.webp?v=b0da2e8c`;
 
 /** 同时识别新版 WebP 与旧版 SVG，确保升级和云端旧设置都迁移到当前默认壁纸。 */
 export function isBuiltInDefaultWallpaper(source?: string): boolean {
