@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { openExternalUrl } from '@/lib/openExternal';
 import { buildSearchUrl, getEngineById } from '@/lib/searchEngines';
+import { shouldUseKeyboardForVoice } from '@/lib/voiceInputEnvironment';
 import {
   fetchSandboxedBaiduSuggest,
   normalizeSuggestionList,
@@ -120,6 +121,11 @@ interface SearchScreenProps {
 const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
   const open = mode !== null;
   const showSearch = open && mode !== 'scan';
+  const keyboardVoice = mode === 'voice' && shouldUseKeyboardForVoice({
+    userAgent: navigator.userAgent,
+    clientPlatform: (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform,
+    coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+  });
   const { settings, viewport } = useDesktop();
   const [query, setQuery] = useState('');
   const [suggests, setSuggests] = useState<string[]>([]);
@@ -163,6 +169,11 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
   const focusSearchInput = useCallback(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
+
+  // 移动端的软键盘需要在点击入口的同一轮交互内聚焦，避免延时后只移动光标。
+  useLayoutEffect(() => {
+    if (keyboardVoice) focusSearchInput();
+  }, [keyboardVoice, focusSearchInput]);
 
   // 浏览器返回键 → 关闭搜索屏回到桌面
   // 原理：open=true 时向 history 栈 push 一条记录，监听 popstate；
@@ -381,7 +392,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
             <input
               ref={inputRef}
               type="text"
-              inputMode="search"
+              inputMode={keyboardVoice ? 'text' : 'search'}
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -405,6 +416,9 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
             </button>
           </div>
         </form>
+        {keyboardVoice && (
+          <p role="status" className={`${labelCls} px-2 text-xs`}>请使用键盘上的麦克风输入。</p>
+        )}
 
         {/* 内容区：建议 / 历史 */}
         <div
@@ -481,7 +495,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
             )
           )}
         </div>
-        {mode === 'voice' && !enginePanelOpen && (
+        {mode === 'voice' && !keyboardVoice && !enginePanelOpen && (
           <div className="shrink-0"
             style={{ paddingBottom: `max(env(safe-area-inset-bottom, 0px), ${Math.min(48, visual.height * 0.065)}px)` }}>
             <SearchVoiceInput onUseText={setQuery} onUseKeyboard={focusSearchInput}

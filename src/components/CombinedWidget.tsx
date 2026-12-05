@@ -1,5 +1,6 @@
 import { Mic, ScanLine } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { useMinuteClock } from '@/hooks/use-minute-clock';
 import { openExternalUrl } from '@/lib/openExternal';
@@ -125,7 +126,7 @@ const CombinedWidget: React.FC = () => {
             style={{ fontSize: 16 }}
           />
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" aria-label="语音搜索" onClick={() => setSearchMode('voice')} className="text-white/60 hover:text-white transition-colors">
+            <button type="button" aria-label="语音搜索" onClick={() => flushSync(() => setSearchMode('voice'))} className="text-white/60 hover:text-white transition-colors">
               <Mic className="w-4 h-4" />
             </button>
             <button type="button" aria-label="扫码搜索" onClick={() => setSearchMode('scan')} className="text-white/60 hover:text-white transition-colors">

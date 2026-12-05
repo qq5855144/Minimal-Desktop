@@ -1,5 +1,6 @@
 import { Mic, ScanLine } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { getEngineById } from '@/lib/searchEngines';
 import SearchEngineButton from './SearchEngineButton';
@@ -72,7 +73,7 @@ const SearchBar: React.FC = () => {
         {/* 右侧功能图标 */}
         <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
           <button type="button" aria-label="语音搜索"
-            onClick={() => setSearchMode('voice')}
+            onClick={() => flushSync(() => setSearchMode('voice'))}
             className={isNeu ? 'text-slate-400 hover:text-slate-600 transition-colors' : 'text-white/60 hover:text-white transition-colors'}>
             <Mic className="w-4 h-4" />
           </button>
