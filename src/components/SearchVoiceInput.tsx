@@ -20,10 +20,11 @@ interface RecognitionConstructor {
   available?(options: { langs: string[]; processLocally: true }): Promise<string>;
 }
 
-type Hold = `touch:${number}` | `pointer:${number}` | 'keyboard' | 'assistive';
+type Hold = `touch:${number}` | `pointer:${number}` | 'keyboard' | 'tap';
 type RecordingState = 'idle' | 'permission-hold' | 'authorizing' | 'authorized' | 'starting' | 'listening' | 'waiting-release' | 'finishing';
 
 const ERROR_MESSAGES: Record<string, string> = {
+  aborted: '浏览器或系统中止了语音识别。',
   'service-not-allowed': '当前浏览器无法使用语音识别，请改用键盘。',
   'audio-capture': '无法使用麦克风，请检查设备权限。',
   'no-speech': '没有听清，请再按住说一次。',
@@ -64,6 +65,7 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
   const localRecognitionReadyRef = useRef(false);
   const [state, setState] = useState<RecordingState>('idle');
   const [error, setError] = useState('');
+  const [showTapRetry, setShowTapRetry] = useState(false);
 
   const cancel = useCallback(() => {
     if (!holdRef.current && !sessionRef.current) return;
@@ -138,7 +140,8 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
     try {
       recognition = new Recognition();
     } catch {
-      setError('当前浏览器无法启动语音识别，请改用键盘。');
+      setShowTapRetry(true);
+      setError('当前浏览器无法初始化语音识别。');
       return;
     }
 
@@ -152,6 +155,7 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
     let transcript = '';
     let ended = false;
     let released = false;
+    let started = false;
     let timer: number | undefined;
     const stopRecognition = () => {
       clearTimeout(timer);
@@ -163,6 +167,7 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
       try { recognition.abort(); } catch { /* 浏览器已经释放麦克风 */ }
     };
     const finishTranscript = () => {
+      if (holdRef.current?.id === 'tap') holdRef.current = null;
       sessionRef.current = null;
       setState('idle');
       if (transcript) onUseText(transcript);
@@ -170,7 +175,7 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
     };
     const onRecognitionEnd = () => {
       stopRecognition();
-      if (released) finishTranscript();
+      if (released || hold === 'tap') finishTranscript();
       else setState('waiting-release');
     };
 
@@ -196,6 +201,7 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
     };
 
     recognition.onstart = () => {
+      started = true;
       microphoneReadyRef.current = true;
       if (released) {
         try { recognition.stop(); } catch {
@@ -212,21 +218,31 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
     recognition.onerror = ({ error: code }) => {
       if (recognition.processLocally) localRecognitionReadyRef.current = false;
       sessionRef.current?.cancel();
+      if (holdRef.current?.id === 'tap') holdRef.current = null;
+      if (!started || code !== 'no-speech') setShowTapRetry(true);
       setState('idle');
-      setError(code === 'not-allowed'
+      const detail = /^[a-z][a-z\d-]{0,39}$/i.test(code) ? `（${code}）` : '';
+      const reason = code === 'not-allowed'
         ? microphoneReadyRef.current
           ? '麦克风已授权，但当前浏览器拒绝启动语音识别。'
           : '请开启麦克风权限，再按住说话。'
-        : ERROR_MESSAGES[code] ?? '语音识别失败，请重试。');
+        : ERROR_MESSAGES[code] ?? '浏览器报告语音识别失败。';
+      setError(reason + detail);
     };
     recognition.onend = onRecognitionEnd;
     timer = window.setTimeout(() => {
       abortRecognition();
-      if (released) finishTranscript();
+      if (released || hold === 'tap') finishTranscript();
       else setState('waiting-release');
     }, 30000);
 
-    try { recognition.start(); } catch { recognition.onerror?.({ error: 'service-not-allowed' }); }
+    try { recognition.start(); } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'NotAllowedError') {
+        recognition.onerror?.({ error: 'not-allowed' });
+      } else {
+        recognition.onerror?.({ error: 'start-failed' });
+      }
+    }
   }, [Recognition, language, needsPermission, onUseText]);
 
   const release = useCallback((hold: Hold) => {
@@ -276,6 +292,13 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
 
   const pressed = state === 'permission-hold' || state === 'starting' || state === 'listening' || state === 'waiting-release';
   const busy = state === 'authorizing' || state === 'finishing';
+  const tapRecording = holdRef.current?.id === 'tap';
+  const startOrStopTap = () => {
+    if (busy) return;
+    if (tapRecording) release('tap');
+    else if (!holdRef.current && needsPermission()) void authorize();
+    else start('tap');
+  };
 
   return (
     <div className="flex flex-col items-center gap-2 px-2 text-center">
@@ -309,10 +332,7 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
           }}
           onBlur={() => { if (holdRef.current?.id === 'keyboard') cancel(); }}
           onClick={(event) => {
-            if (busy || event.detail !== 0) return;
-            if (holdRef.current?.id === 'assistive') release('assistive');
-            else if (!holdRef.current && needsPermission()) void authorize();
-            else start('assistive');
+            if (event.detail === 0) startOrStopTap();
           }}>
           {busy
             ? <LoaderCircle className="pointer-events-none h-6 w-6 animate-spin" />
@@ -320,11 +340,20 @@ export default function SearchVoiceInput({ onUseText, onUseKeyboard, isNeu, comp
         </button>
       )}
       <p role="status" className={`text-xs font-medium ${isNeu ? 'text-slate-700' : 'text-white'}`}>
-        {Recognition ? error || STATUS_MESSAGES[state] : '当前浏览器不支持网页语音识别，可用键盘语音输入。'}
+        {Recognition ? error || (tapRecording && state === 'listening'
+          ? '正在录音，点一下结束'
+          : STATUS_MESSAGES[state]) : '当前浏览器不支持网页语音识别，可用键盘语音输入。'}
       </p>
-      {(!Recognition || error) && (
-        <button type="button" className={`min-h-8 rounded-lg px-3 text-xs underline ${isNeu ? 'text-slate-700' : 'text-white'}`}
-          onClick={onUseKeyboard}>改用键盘输入</button>
+      {(!Recognition || error || showTapRetry || tapRecording) && (
+        <div className="flex flex-wrap justify-center gap-x-2">
+          {Recognition && (showTapRetry || tapRecording) && (
+            <button type="button" disabled={busy || (pressed && !tapRecording)}
+              className={`min-h-8 rounded-lg px-2 text-xs underline disabled:opacity-50 ${isNeu ? 'text-slate-700' : 'text-white'}`}
+              onClick={startOrStopTap}>{tapRecording ? '点击结束' : '点按说话'}</button>
+          )}
+          <button type="button" className={`min-h-8 rounded-lg px-2 text-xs underline ${isNeu ? 'text-slate-700' : 'text-white'}`}
+            onClick={() => { cancel(); onUseKeyboard(); }}>改用键盘输入</button>
+        </div>
       )}
     </div>
   );
