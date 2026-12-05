@@ -4,12 +4,12 @@ import { useDesktop } from '@/contexts/DesktopContext';
 import { getEngineById } from '@/lib/searchEngines';
 import SearchEngineButton from './SearchEngineButton';
 import SearchEnginePanel from './SearchEnginePanel';
-import SearchScreen from './SearchScreen';
+import SearchScreen, { type SearchMode } from './SearchScreen';
 
 
 const SearchBar: React.FC = () => {
   const [panelOpen, setPanelOpen] = useState(false);
-  const [searchScreenOpen, setSearchScreenOpen] = useState(false);
+  const [searchMode, setSearchMode] = useState<SearchMode | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const { settings } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
@@ -50,29 +50,35 @@ const SearchBar: React.FC = () => {
         ref={shellRef}
         className={formCls}
         style={formStyle}
-        onClick={() => setSearchScreenOpen(true)}
+        onClick={() => setSearchMode('keyboard')}
         role="button"
         data-press-intent-surface="true"
         tabIndex={0}
         aria-label="打开搜索"
-        onKeyDown={(e) => e.target === e.currentTarget && e.key === 'Enter' && setSearchScreenOpen(true)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          setSearchMode('keyboard');
+        }}
       >
         {/* 搜索引擎图标按钮（点击不打开搜索屏，改为切换引擎面板） */}
         <SearchEngineButton engine={currentEngine} expanded={panelOpen} onClick={openPanel} />
 
         {/* 只读占位输入框（视觉一致，点击由父层打开搜索屏） */}
-        <span className={inputCls} style={{ fontSize: 14 }}>
+        <span className={`${inputCls} truncate`} style={{ fontSize: 14 }}>
           搜索或输入网址后回车
         </span>
 
         {/* 右侧功能图标 */}
-        <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center shrink-0 -mr-2" onClick={(e) => e.stopPropagation()}>
           <button type="button" aria-label="语音搜索"
-            className={isNeu ? 'text-slate-400 hover:text-slate-600 transition-colors' : 'text-white/60 hover:text-white transition-colors'}>
+            onClick={() => setSearchMode('voice')}
+            className={`grid h-10 w-9 place-items-center transition-colors ${isNeu ? 'text-slate-500 hover:text-slate-700' : 'text-white/70 hover:text-white'}`}>
             <Mic className="w-4 h-4" />
           </button>
           <button type="button" aria-label="扫码搜索"
-            className={isNeu ? 'text-slate-400 hover:text-slate-600 transition-colors' : 'text-white/60 hover:text-white transition-colors'}>
+            onClick={() => setSearchMode('scan')}
+            className={`grid h-10 w-9 place-items-center transition-colors ${isNeu ? 'text-slate-500 hover:text-slate-700' : 'text-white/70 hover:text-white'}`}>
             <ScanLine className="w-4 h-4" />
           </button>
         </div>
@@ -85,8 +91,8 @@ const SearchBar: React.FC = () => {
 
       {/* 搜索专用屏 */}
       <SearchScreen
-        open={searchScreenOpen}
-        onClose={() => setSearchScreenOpen(false)}
+        mode={searchMode}
+        onModeChange={setSearchMode}
       />
     </div>
   );

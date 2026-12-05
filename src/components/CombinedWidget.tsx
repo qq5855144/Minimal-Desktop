@@ -1,4 +1,4 @@
-import { Camera, Mic } from 'lucide-react';
+import { Mic, ScanLine } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { useMinuteClock } from '@/hooks/use-minute-clock';
@@ -6,6 +6,7 @@ import { openExternalUrl } from '@/lib/openExternal';
 import { buildSearchUrl, getEngineById } from '@/lib/searchEngines';
 import SearchEngineButton from './SearchEngineButton';
 import SearchEnginePanel from './SearchEnginePanel';
+import SearchScreen, { type SearchMode } from './SearchScreen';
 
 // ── 农历工具 ──────────────────────────────────────────────────────────────────
 const LUNAR_MONTHS = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
@@ -43,6 +44,7 @@ const CombinedWidget: React.FC = () => {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [searchMode, setSearchMode] = useState<SearchMode | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const shellRef = useRef<HTMLFormElement>(null);
 
@@ -123,11 +125,11 @@ const CombinedWidget: React.FC = () => {
             style={{ fontSize: 16 }}
           />
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" aria-label="语音搜索" className="text-white/60 hover:text-white transition-colors">
+            <button type="button" aria-label="语音搜索" onClick={() => setSearchMode('voice')} className="grid h-10 w-8 place-items-center text-white/70 hover:text-white transition-colors">
               <Mic className="w-4 h-4" />
             </button>
-            <button type="button" aria-label="图片搜索" className="text-white/60 hover:text-white transition-colors">
-              <Camera className="w-4 h-4" />
+            <button type="button" aria-label="扫码搜索" onClick={() => setSearchMode('scan')} className="grid h-10 w-8 place-items-center text-white/70 hover:text-white transition-colors">
+              <ScanLine className="w-4 h-4" />
             </button>
           </div>
         </form>
@@ -137,6 +139,7 @@ const CombinedWidget: React.FC = () => {
       {panelOpen && (
         <SearchEnginePanel anchorRef={shellRef} onClose={() => setPanelOpen(false)} />
       )}
+      <SearchScreen mode={searchMode} onModeChange={setSearchMode} />
     </div>
   );
 };
