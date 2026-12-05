@@ -484,7 +484,8 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
         {mode === 'voice' && !enginePanelOpen && (
           <div className="shrink-0"
             style={{ paddingBottom: `max(env(safe-area-inset-bottom, 0px), ${Math.min(48, visual.height * 0.065)}px)` }}>
-            <SearchVoiceInput onUseText={setQuery} isNeu={isNeu} compact={visual.height < 420} />
+            <SearchVoiceInput onUseText={setQuery} onUseKeyboard={focusSearchInput}
+              isNeu={isNeu} compact={visual.height < 420} />
           </div>
         )}
         </>) : (
