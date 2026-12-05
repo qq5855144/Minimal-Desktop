@@ -125,10 +125,10 @@ const CombinedWidget: React.FC = () => {
             style={{ fontSize: 16 }}
           />
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" aria-label="语音搜索" onClick={() => setSearchMode('voice')} className="grid h-10 w-8 place-items-center text-white/70 hover:text-white transition-colors">
+            <button type="button" aria-label="语音搜索" onClick={() => setSearchMode('voice')} className="text-white/60 hover:text-white transition-colors">
               <Mic className="w-4 h-4" />
             </button>
-            <button type="button" aria-label="扫码搜索" onClick={() => setSearchMode('scan')} className="grid h-10 w-8 place-items-center text-white/70 hover:text-white transition-colors">
+            <button type="button" aria-label="扫码搜索" onClick={() => setSearchMode('scan')} className="text-white/60 hover:text-white transition-colors">
               <ScanLine className="w-4 h-4" />
             </button>
           </div>

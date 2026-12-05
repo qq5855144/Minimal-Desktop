@@ -65,20 +65,20 @@ const SearchBar: React.FC = () => {
         <SearchEngineButton engine={currentEngine} expanded={panelOpen} onClick={openPanel} />
 
         {/* 只读占位输入框（视觉一致，点击由父层打开搜索屏） */}
-        <span className={`${inputCls} truncate`} style={{ fontSize: 14 }}>
+        <span className={inputCls} style={{ fontSize: 14 }}>
           搜索或输入网址后回车
         </span>
 
         {/* 右侧功能图标 */}
-        <div className="flex items-center shrink-0 -mr-2" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
           <button type="button" aria-label="语音搜索"
             onClick={() => setSearchMode('voice')}
-            className={`grid h-10 w-9 place-items-center transition-colors ${isNeu ? 'text-slate-500 hover:text-slate-700' : 'text-white/70 hover:text-white'}`}>
+            className={isNeu ? 'text-slate-400 hover:text-slate-600 transition-colors' : 'text-white/60 hover:text-white transition-colors'}>
             <Mic className="w-4 h-4" />
           </button>
           <button type="button" aria-label="扫码搜索"
             onClick={() => setSearchMode('scan')}
-            className={`grid h-10 w-9 place-items-center transition-colors ${isNeu ? 'text-slate-500 hover:text-slate-700' : 'text-white/70 hover:text-white'}`}>
+            className={isNeu ? 'text-slate-400 hover:text-slate-600 transition-colors' : 'text-white/60 hover:text-white transition-colors'}>
             <ScanLine className="w-4 h-4" />
           </button>
         </div>

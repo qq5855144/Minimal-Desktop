@@ -119,7 +119,7 @@ interface SearchScreenProps {
 // ── 主组件 ───────────────────────────────────────────────────────────────────
 const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
   const open = mode !== null;
-  const keyboard = mode === 'keyboard';
+  const showSearch = open && mode !== 'scan';
   const { settings, viewport } = useDesktop();
   const [query, setQuery] = useState('');
   const [suggests, setSuggests] = useState<string[]>([]);
@@ -192,7 +192,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
     return () => window.removeEventListener('popstate', onPopState);
   }, [closeSearch]);
 
-  // 语音和扫码面板不自动唤出软键盘。
+  // 语音和扫码入口不自动唤出软键盘。
   useEffect(() => {
     if (!open) return;
     setHistory(loadHistory());
@@ -200,13 +200,15 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
   }, [open]);
 
   useEffect(() => {
-    if (!keyboard) {
+    if (mode === 'scan') {
       captureCloseRef.current?.focus({ preventScroll: true });
       return;
     }
-    focusTimer.current = setTimeout(focusSearchInput, 80);
-    return () => clearTimeout(focusTimer.current);
-  }, [keyboard, focusSearchInput]);
+    if (mode === 'keyboard') {
+      focusTimer.current = setTimeout(focusSearchInput, 80);
+      return () => clearTimeout(focusTimer.current);
+    }
+  }, [mode, focusSearchInput]);
 
   // 原生 touch 事件拦截（防御性）：经 Portal 渲染后覆盖层已脱离 swipeContainerRef
   // 的 DOM 子树，touch 事件不会再冒泡到 Desktop 的原生翻页监听器。此处保留
@@ -232,7 +234,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
     if (suggestTimer.current) clearTimeout(suggestTimer.current);
     abortRef.current?.abort();
     abortRef.current = null;
-    if (!keyboard) return;
+    if (!showSearch) return;
     const trimmed = query.trim();
     if (!trimmed) { setSuggests([]); return; }
     const ctrl = new AbortController();
@@ -252,7 +254,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
       ctrl.abort();
       if (abortRef.current === ctrl) abortRef.current = null;
     };
-  }, [keyboard, query]);
+  }, [showSearch, query]);
 
   // 执行搜索
   const doSearch = useCallback((term: string) => {
@@ -280,9 +282,16 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
     inputRef.current?.focus();
   };
 
-  const useCapturedText = (term: string) => {
-    setQuery(term);
-    onModeChange('keyboard');
+  const openScannedUrl = (url: string) => {
+    // 扫码是异步结果。当前标签页可以立即跳转，也可用返回键回到原来的桌面。
+    const replaceSearchEntry = pushedRef.current && window.history.state?.searchScreen;
+    pushedRef.current = false;
+    closeSearch();
+    if (replaceSearchEntry) {
+      window.location.replace(url);
+    } else {
+      window.location.assign(url);
+    }
   };
 
   const deleteHistory = (item: string) => {
@@ -361,7 +370,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
           paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
           paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
         }}>
-        {keyboard ? (<>
+        {showSearch ? (<>
         {/* 搜索栏 */}
         <form className="shrink-0" onSubmit={handleSubmit}>
           <div ref={searchBarRef} className={inputBar}
@@ -439,7 +448,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
             </>
           ) : (
             /* 搜索历史 */
-            history.length > 0 && (
+            mode !== 'voice' && history.length > 0 && (
               <>
                 <div className="flex items-center justify-between">
                   <p className={labelCls}>搜索历史</p>
@@ -472,23 +481,25 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
             )
           )}
         </div>
+        {mode === 'voice' && !enginePanelOpen && (
+          <div className="shrink-0"
+            style={{ paddingBottom: `max(env(safe-area-inset-bottom, 0px), ${Math.min(48, visual.height * 0.065)}px)` }}>
+            <SearchVoiceInput onUseText={setQuery} isNeu={isNeu} compact={visual.height < 420} />
+          </div>
+        )}
         </>) : (
           <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${isGlass ? 'bg-slate-950/45 text-white' : 'bg-white/60 text-slate-800'}`}>
             <header className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">{mode === 'voice' ? '语音输入' : '扫描二维码'}</h2>
+              <h2 className="text-base font-semibold">扫描二维码</h2>
               <button type="button" ref={captureCloseRef} aria-label="关闭搜索"
                 className={`${actionCls} -mr-2 grid h-10 w-10 place-items-center rounded-full`}
                 onClick={closeSearch}>
                 <X className="h-5 w-5" />
               </button>
             </header>
-            {mode === 'voice' ? (
-              <SearchVoiceInput onUseText={useCapturedText} onUseKeyboard={() => onModeChange('keyboard')} />
-            ) : (
-              <Suspense fallback={<p role="status" className="text-sm">正在加载扫码功能…</p>}>
-                <SearchQrScanner onUseText={useCapturedText} onOpenUrl={doSearch} />
-              </Suspense>
-            )}
+            <Suspense fallback={<p role="status" className="text-sm">正在加载扫码功能…</p>}>
+              <SearchQrScanner onOpenUrl={openScannedUrl} />
+            </Suspense>
           </div>
         )}
       </div>

@@ -1,5 +1,5 @@
-import { Mic, Square } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { LoaderCircle, Mic } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface BrowserRecognition {
   lang: string;
@@ -15,146 +15,205 @@ interface BrowserRecognition {
 }
 
 type RecognitionConstructor = new () => BrowserRecognition;
-type RecordingState = 'idle' | 'starting' | 'listening' | 'finishing';
+type Hold = number | 'keyboard' | 'assistive';
+type RecordingState = 'idle' | 'starting' | 'listening' | 'waiting-release' | 'finishing';
 
 const ERROR_MESSAGES: Record<string, string> = {
-  'not-allowed': '麦克风权限未开启，请检查浏览器权限，或改用键盘输入。',
-  'service-not-allowed': '当前浏览器无法使用语音识别服务，可以改用键盘输入。',
-  'audio-capture': '浏览器无法使用麦克风，请检查麦克风是否可用。',
-  'no-speech': '没有听清，请重试。',
-  network: '语音识别服务连接失败，请重试或改用键盘输入。',
+  'not-allowed': '请开启麦克风权限，再按住说话。',
+  'service-not-allowed': '当前浏览器无法使用语音识别，请改用键盘。',
+  'audio-capture': '无法使用麦克风，请检查设备权限。',
+  'no-speech': '没有听清，请再按住说一次。',
+  network: '无法连接语音识别服务，请重试。',
 };
 
 const STATUS_MESSAGES: Record<RecordingState, string> = {
-  idle: '',
+  idle: '按住说话',
   starting: '正在启动麦克风…',
-  listening: '正在听，请说出要搜索的内容。',
+  listening: '松手结束',
+  'waiting-release': '松手结束',
   finishing: '正在识别…',
 };
 
 interface SearchVoiceInputProps {
   onUseText: (text: string) => void;
-  onUseKeyboard: () => void;
+  isNeu: boolean;
+  compact: boolean;
 }
 
-export default function SearchVoiceInput({ onUseText, onUseKeyboard }: SearchVoiceInputProps) {
+export default function SearchVoiceInput({ onUseText, isNeu, compact }: SearchVoiceInputProps) {
   const browser = window as Window & {
     SpeechRecognition?: RecognitionConstructor;
     webkitSpeechRecognition?: RecognitionConstructor;
   };
   const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-  const stopSessionRef = useRef<(() => void) | null>(null);
-  const recognitionRef = useRef<BrowserRecognition | null>(null);
+  const holdRef = useRef<Hold | null>(null);
+  const sessionRef = useRef<{ finish: () => void; cancel: () => void } | null>(null);
   const [state, setState] = useState<RecordingState>('idle');
-  const [text, setText] = useState('');
   const [error, setError] = useState('');
 
+  const cancel = useCallback(() => {
+    holdRef.current = null;
+    sessionRef.current?.cancel();
+    setState('idle');
+  }, []);
+
   useEffect(() => {
-    const cancel = () => {
-      if (!stopSessionRef.current) return;
-      stopSessionRef.current();
-      setState('idle');
-    };
     const onVisibilityChange = () => { if (document.hidden) cancel(); };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', cancel);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', cancel);
-      stopSessionRef.current?.();
+      holdRef.current = null;
+      sessionRef.current?.cancel();
     };
-  }, []);
+  }, [cancel]);
 
-  const start = () => {
-    if (!Recognition || recognitionRef.current) return;
-    setText('');
-    setError('');
-    setState('starting');
-
+  const start = (hold: Hold) => {
+    if (!Recognition || holdRef.current !== null || sessionRef.current) return;
     let recognition: BrowserRecognition;
     try {
       recognition = new Recognition();
     } catch {
-      setError('当前浏览器无法启动语音识别，可以改用键盘输入。');
-      setState('idle');
+      setError('当前浏览器无法启动语音识别，请改用键盘。');
       return;
     }
 
-    recognitionRef.current = recognition;
+    holdRef.current = hold;
+    setState('starting');
+    setError('');
     recognition.lang = document.documentElement.lang || navigator.language;
     recognition.interimResults = true;
     recognition.continuous = false;
+
     let transcript = '';
-
-    const release = () => {
-      clearTimeout(timeout);
+    let listening = false;
+    let ended = false;
+    let released = false;
+    let timer: number | undefined;
+    const stopRecognition = () => {
+      clearTimeout(timer);
       recognition.onstart = recognition.onresult = recognition.onerror = recognition.onend = null;
-      recognitionRef.current = null;
-      stopSessionRef.current = null;
+      ended = true;
     };
-    const cancel = () => {
-      release();
-      try { recognition.abort(); } catch { /* 未启动或浏览器已经释放 */ }
+    const abortRecognition = () => {
+      stopRecognition();
+      try { recognition.abort(); } catch { /* 浏览器已经释放麦克风 */ }
     };
-    const timeout = window.setTimeout(() => {
-      cancel();
+    const finishTranscript = () => {
+      sessionRef.current = null;
       setState('idle');
-      if (!transcript) setError('语音识别超时，请重试。');
-    }, 30000);
-    stopSessionRef.current = cancel;
+      if (transcript) onUseText(transcript);
+      else setError('没有识别到内容，请再按住说一次。');
+    };
+    const onRecognitionEnd = () => {
+      stopRecognition();
+      if (released) finishTranscript();
+      else setState('waiting-release');
+    };
 
-    recognition.onstart = () => setState('listening');
+    sessionRef.current = {
+      finish: () => {
+        released = true;
+        if (ended) {
+          finishTranscript();
+          return;
+        }
+        if (!listening) {
+          abortRecognition();
+          sessionRef.current = null;
+          setState('idle');
+          setError('麦克风还未就绪，请授权后再次按住。');
+          return;
+        }
+        setState('finishing');
+        clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          abortRecognition();
+          finishTranscript();
+        }, 2500);
+        try { recognition.stop(); } catch { onRecognitionEnd(); }
+      },
+      cancel: () => {
+        abortRecognition();
+        sessionRef.current = null;
+      },
+    };
+
+    recognition.onstart = () => {
+      listening = true;
+      setState('listening');
+    };
     recognition.onresult = ({ results }) => {
       transcript = Array.from(results, (result) => result[0]?.transcript ?? '').join('').trim();
-      setText(transcript);
     };
     recognition.onerror = ({ error: code }) => {
-      cancel();
+      sessionRef.current?.cancel();
       setState('idle');
       setError(ERROR_MESSAGES[code] ?? '语音识别失败，请重试。');
     };
-    recognition.onend = () => {
-      release();
-      setState('idle');
-      if (!transcript) setError('没有识别到内容，请重试。');
-    };
-    try {
-      recognition.start();
-    } catch {
-      recognition.onerror?.({ error: 'service-not-allowed' });
-    }
+    recognition.onend = onRecognitionEnd;
+    timer = window.setTimeout(() => {
+      abortRecognition();
+      if (released) finishTranscript();
+      else setState('waiting-release');
+    }, 30000);
+
+    try { recognition.start(); } catch { recognition.onerror?.({ error: 'service-not-allowed' }); }
   };
 
-  const finish = () => {
-    const recognition = recognitionRef.current;
-    if (!recognition) return;
-    setState('finishing');
-    try { recognition.stop(); } catch { recognition.onerror?.({ error: 'service-not-allowed' }); }
+  const release = (hold: Hold) => {
+    if (holdRef.current !== hold) return;
+    holdRef.current = null;
+    sessionRef.current?.finish();
   };
+  const pressed = state === 'starting' || state === 'listening' || state === 'waiting-release';
 
   return (
-    <>
-      <p role="status" className="text-sm">
-        {error || STATUS_MESSAGES[state] || (Recognition
-          ? text ? '识别完成，填入搜索框后可以修改。' : '语音由浏览器识别，部分浏览器会使用在线服务。'
-          : '当前浏览器不支持网页语音识别，可使用键盘的语音输入。')}
-      </p>
-      {text && <p className="whitespace-pre-wrap break-words rounded-xl bg-current/5 px-3 py-2 text-sm select-text">{text}</p>}
-      <div className="flex flex-wrap gap-2">
-        {Recognition && (
-          <button type="button"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
-            onClick={state === 'listening' ? finish : start}
-            disabled={state === 'starting' || state === 'finishing'}>
-            {state === 'listening' ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            {state === 'listening' ? '结束录音' : text ? '重新录音' : '开始录音'}
-          </button>
-        )}
-        <button type="button" className="min-h-10 rounded-xl border border-current/20 px-3 text-sm"
-          onClick={() => text ? onUseText(text) : onUseKeyboard()}>
-          {text ? '填入搜索框' : '键盘输入'}
+    <div className="flex flex-col items-center gap-2 px-2 text-center">
+      {Recognition && (
+        <button type="button" aria-label="按住说话" aria-pressed={pressed}
+          disabled={state === 'finishing'}
+          className={`grid touch-none select-none place-items-center rounded-full border shadow-lg transition-colors
+            ${compact ? 'h-12 w-12' : 'h-16 w-16'}
+            ${pressed ? 'border-primary bg-primary text-primary-foreground' : isNeu
+              ? 'border-white/60 bg-[#e8edf5] text-slate-700 neu-raised-focused'
+              : 'border-white/40 bg-white/20 text-white backdrop-blur-sm'}`}
+          style={{ WebkitTouchCallout: 'none' }}
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0 || holdRef.current !== null) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            start(event.pointerId);
+          }}
+          onPointerUp={(event) => release(event.pointerId)}
+          onPointerCancel={(event) => { if (holdRef.current === event.pointerId) cancel(); }}
+          onLostPointerCapture={(event) => { if (holdRef.current === event.pointerId) cancel(); }}
+          onKeyDown={(event) => {
+            if (event.key !== ' ' && event.key !== 'Enter') return;
+            event.preventDefault();
+            if (!event.repeat) start('keyboard');
+          }}
+          onKeyUp={(event) => {
+            if (event.key !== ' ' && event.key !== 'Enter') return;
+            event.preventDefault();
+            release('keyboard');
+          }}
+          onBlur={() => { if (holdRef.current === 'keyboard') cancel(); }}
+          onClick={(event) => {
+            if (event.detail !== 0) return;
+            if (holdRef.current === 'assistive') release('assistive');
+            else start('assistive');
+          }}>
+          {state === 'finishing'
+            ? <LoaderCircle className="h-6 w-6 animate-spin" />
+            : <Mic className="h-6 w-6" />}
         </button>
-      </div>
-    </>
+      )}
+      <p role="status" className={`text-xs font-medium ${isNeu ? 'text-slate-700' : 'text-white'}`}>
+        {Recognition ? error || STATUS_MESSAGES[state] : '当前浏览器不支持网页语音识别，可用键盘语音输入。'}
+      </p>
+    </div>
   );
 }

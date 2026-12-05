@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getScannedHttpUrl } from './qrResult';
 
 describe('getScannedHttpUrl', () => {
-  it('normalizes HTTP(S) links for the preview and the confirmed navigation', () => {
+  it('normalizes HTTP(S) links for immediate navigation', () => {
     expect(getScannedHttpUrl(' HTTPS://example.com:8443/扫码?q=1 ')?.href)
       .toBe('https://example.com:8443/%E6%89%AB%E7%A0%81?q=1');
     expect(getScannedHttpUrl('http://example.com')?.host).toBe('example.com');

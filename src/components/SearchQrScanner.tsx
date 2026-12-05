@@ -38,18 +38,15 @@ function cameraErrorMessage(error: unknown): string {
 }
 
 interface SearchQrScannerProps {
-  onUseText: (text: string) => void;
   onOpenUrl: (url: string) => void;
 }
 
-export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScannerProps) {
+export default function SearchQrScanner({ onOpenUrl }: SearchQrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const sessionRef = useRef<AbortController | null>(null);
   const [mode, setMode] = useState<'idle' | 'camera' | 'image'>('idle');
   const [message, setMessage] = useState('');
-  const [result, setResult] = useState('');
-  const url = getScannedHttpUrl(result);
   const cameraAvailable = typeof navigator.mediaDevices?.getUserMedia === 'function';
 
   const cancelSession = useCallback(() => {
@@ -74,6 +71,12 @@ export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScanne
     };
   }, [cancelSession]);
 
+  const openScan = (text: string) => {
+    const url = getScannedHttpUrl(text);
+    if (url) onOpenUrl(url.href);
+    else setMessage('二维码不包含可打开的网页地址。');
+  };
+
   const startCamera = async () => {
     const video = videoRef.current;
     if (!cameraAvailable || !video) return;
@@ -81,7 +84,6 @@ export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScanne
     const controller = new AbortController();
     sessionRef.current = controller;
     const { signal } = controller;
-    setResult('');
     setMode('camera');
     setMessage('正在打开相机…');
 
@@ -121,8 +123,8 @@ export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScanne
             if (match) {
               cancelSession();
               setMode('idle');
-              setResult(match);
               setMessage('');
+              openScan(match);
               return;
             }
           } catch {
@@ -148,7 +150,6 @@ export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScanne
     const controller = new AbortController();
     sessionRef.current = controller;
     setMode('image');
-    setResult('');
     setMessage('正在读取图片…');
     const source = URL.createObjectURL(file);
     try {
@@ -158,8 +159,12 @@ export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScanne
       if (controller.signal.aborted) return;
       const context = createScanContext();
       const match = decodeFrame(context, image, image.naturalWidth, image.naturalHeight, 1600);
-      setResult(match ?? '');
-      setMessage(match ? '' : '没有找到二维码，请换一张更清晰的图片。');
+      if (match) {
+        setMessage('');
+        openScan(match);
+      } else {
+        setMessage('没有找到二维码，请换一张更清晰的图片。');
+      }
     } catch {
       if (!controller.signal.aborted) setMessage('无法读取这张图片，请换一张再试。');
     } finally {
@@ -189,26 +194,10 @@ export default function SearchQrScanner({ onUseText, onOpenUrl }: SearchQrScanne
           if (file) void scanImage(file);
         }} />
       <p role="status" className="text-sm">
-        {message || (result ? (url ? '已识别到网址' : '已识别到文本') : cameraAvailable
+        {message || (cameraAvailable
           ? '用相机扫码，或从相册选取二维码图片。'
           : '当前浏览器无法打开相机，可以从相册选图。')}
       </p>
-      {result && (
-        <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-current/20 p-3">
-          {url && <p className="break-all text-sm font-semibold" dir="ltr">{url.host}</p>}
-          <p className="max-h-24 select-text overflow-auto whitespace-pre-wrap break-all text-sm" dir="auto">
-            {url?.href ?? result}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {url && (
-              <button type="button" className="min-h-10 rounded-xl bg-primary px-3 text-sm font-medium text-primary-foreground"
-                onClick={() => onOpenUrl(url.href)}>打开网址</button>
-            )}
-            <button type="button" className="min-h-10 rounded-xl border border-current/20 px-3 text-sm"
-              onClick={() => onUseText(result)}>填入搜索框</button>
-          </div>
-        </div>
-      )}
       <div className="flex flex-wrap gap-2">
         {cameraAvailable && (
           <button type="button"
