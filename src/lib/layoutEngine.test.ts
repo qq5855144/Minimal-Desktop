@@ -575,13 +575,81 @@ describe('weather widget rectangles', () => {
     expect(canPlaceItem(original.pages[0], app('new', 0, 0, 0), 0, 0, 4, 4)).toBe(true);
     expect(canPlaceItem(original.pages[0], app('new', 0, 1, 2), 1, 2, 4, 4)).toBe(false);
   });
-  it('allows weather in nonzero columns while preserving widget collision protection', () => {
-    const original = data([[weather(), app('blocked', 0, 2, 0)]]);
+  it('moves the small weather widget into a free rectangle at a nonzero column', () => {
+    const original = data([[weather(), app('neighbor', 0, 2, 0)]]);
     const moved = moveDesktopItem(original, 'widget-weather', 0, 0, 2, 2, 4, 4);
     expect(moved.ok).toBe(true);
     expect(moved.data.pages[0].find((item) => item.id === 'widget-weather')).toMatchObject({ row: 2, col: 2 });
-    expect(moveDesktopItem(original, 'widget-weather', 0, 0, 2, 0, 4, 4).ok).toBe(false);
   });
+
+  it.each([4, 6])('exchanges the four apps under a small weather widget on a %s-column grid', (cols) => {
+    const col = cols - 2;
+    const targets = [
+      app('a', 0, 2, col), app('b', 0, 2, col + 1),
+      app('c', 0, 3, col), app('d', 0, 3, col + 1),
+    ];
+    const unrelated = app('unrelated', 0, 1, col);
+    const original = data([[weather(), ...targets, unrelated]]);
+    const moved = moveDesktopItem(original, 'widget-weather', 0, 0, 2, col, cols, 4);
+
+    expect(moved.ok).toBe(true);
+    expect(validateDesktopLayout(moved.data, { cols, rows: 4 })).toEqual([]);
+    expect(moved.data.pages[0]).toEqual(expect.arrayContaining([
+      { ...weather(), row: 2, col },
+      ...targets.map((item) => ({ ...item, row: item.row - 2, col: item.col - col })),
+      unrelated,
+    ]));
+    expect(original.pages[0]).toEqual([weather(), ...targets, unrelated]);
+
+    const returned = moveDesktopItem(moved.data, 'widget-weather', 0, 0, 0, 0, cols, 4);
+    expect(returned.ok).toBe(true);
+    expect(returned.data.pages[0]).toHaveLength(original.pages[0].length);
+    expect(returned.data.pages[0]).toEqual(expect.arrayContaining(original.pages[0]));
+  });
+
+  it('lets an app drop onto any of the four cells of a small weather widget', () => {
+    // Old layouts may omit weatherSize and still render a 2×2 widget.
+    const small = { ...weather(), weatherSize: undefined };
+    const original = data([[small, app('a', 0, 3, 3)]]);
+
+    for (const row of [0, 1]) {
+      for (const col of [0, 1]) {
+        const moved = moveDesktopItem(original, 'a', 0, 0, row, col, 4, 4);
+        expect(moved.ok).toBe(true);
+        expect(moved.data.pages[0]).toEqual(expect.arrayContaining([
+          { ...small, row: 2, col: 2 }, app('a', 0, row, col),
+        ]));
+        expect(validateDesktopLayout(moved.data, { cols: 4, rows: 4 })).toEqual([]);
+      }
+    }
+  });
+
+  it('exchanges a small weather widget and a 2×2 folder across pages', () => {
+    const target = folder('folder', 1, 2, 2, '2x2');
+    const original = data([[weather()], [target]]);
+    const moved = moveDesktopItem(original, target.id, 1, 0, 0, 0, 4, 4);
+
+    expect(moved.ok).toBe(true);
+    expect(moved.data.pages[0][0]).toMatchObject({ id: target.id, row: 0, col: 0 });
+    for (const child of moved.data.pages[0][0].children ?? []) {
+      expect(child).toMatchObject({ page: 0, row: 0, col: 0 });
+    }
+    expect(moved.data.pages[1]).toEqual([{ ...weather(), page: 1, row: 2, col: 2 }]);
+    expect(validateDesktopLayout(moved.data, { cols: 4, rows: 4 })).toEqual([]);
+  });
+
+  it('still blocks exchanges with the large weather widget and full-width widgets', () => {
+    const fullWidthPage = data([[weather(), clock(0, 2)]]);
+    expect(moveDesktopItem(fullWidthPage, 'widget-weather', 0, 0, 2, 2, 4, 4))
+      .toEqual({ ok: false, data: fullWidthPage, reason: 'widget-overlap' });
+
+    const largeWeatherPage = data([[weather('large'), app('a', 0, 2, 1)]]);
+    expect(moveDesktopItem(largeWeatherPage, 'widget-weather', 0, 0, 2, 0, 4, 4))
+      .toEqual({ ok: false, data: largeWeatherPage, reason: 'widget-overlap' });
+    expect(moveDesktopItem(largeWeatherPage, 'a', 0, 0, 0, 0, 4, 4))
+      .toEqual({ ok: false, data: largeWeatherPage, reason: 'widget-overlap' });
+  });
+
   it('expands atomically, uses another page if necessary and remains valid after reflow', async () => {
     const { resizeWeatherWidget } = await import('./layoutEngine');
     const original = data([[weather(), app('neighbor', 0, 0, 2)]]);

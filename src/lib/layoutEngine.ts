@@ -517,7 +517,9 @@ function planGridExchange(
     && item.page === toPage
     && itemsOverlapAt(source, row, col, item, item.row, item.col, cols));
   if (!targets.length) return { moves: [movedSource] };
-  if (source.type === 'widget' || targets.some((item) => item.type === 'widget')) {
+  const blocksExchange = (item: DesktopItem) => item.type === 'widget'
+    && (protectSystem || item.widgetType !== 'weather' || item.weatherSize === 'large');
+  if (blocksExchange(source) || targets.some(blocksExchange)) {
     return { moves: [], reason: 'widget-overlap' };
   }
   if (protectSystem && targets.some((item) => item.type === 'system')) {
@@ -555,8 +557,8 @@ function planGridExchange(
         || neighbor.page !== source.page
         || !itemsOverlapAt(returning, returning.row, returning.col,
           neighbor, neighbor.row, neighbor.col, cols)) continue;
-      // Widgets and protected entries remain stationary obstacles.
-      if (neighbor.type === 'widget' || (protectSystem && neighbor.type === 'system')) continue;
+      // Keep restricted widgets and protected entries stationary during return placement.
+      if (blocksExchange(neighbor) || (protectSystem && neighbor.type === 'system')) continue;
       pool.set(neighbor.id, neighbor);
       include(neighbor);
       preferred.set(neighbor.id, moveToPosition(
@@ -675,7 +677,7 @@ export function reflowPrivacyItems(
   return compactPrivacyPages(output).items;
 }
 
-/** 移动普通桌面项目。普通项目命中普通项目时交换；widget 只能进入完整空闲区域。 */
+/** 移动普通桌面项目。小天气组件与应用和文件夹使用同一套换位规则。 */
 export function moveDesktopItem(
   data: DesktopData,
   itemId: string,
