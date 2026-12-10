@@ -322,7 +322,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
   // 样式变量
   const isGlass = !isNeu;
   const backdrop = isGlass
-    ? 'bg-black/30 backdrop-blur-2xl'
+    ? 'bg-black/30'
     : 'bg-[#e8edf5]';
   const inputBar = isOutline
     ? `flex h-11 items-center gap-1 rounded-[12px] border-2 bg-transparent px-3 ${
@@ -335,7 +335,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
     ? 'flex-1 min-w-0 bg-transparent text-white placeholder:text-white/50 outline-none text-sm'
     : 'flex-1 min-w-0 bg-transparent text-slate-700 placeholder:text-slate-400 outline-none text-sm';
   const labelCls = isGlass ? 'text-white/70 text-sm font-medium' : 'text-slate-500 text-sm font-medium';
-  const itemBg = isGlass ? 'liquid-control bg-white/15 hover:bg-white/25' : 'neu-suggest-item';
+  const itemBg = isGlass ? 'bg-white/15 hover:bg-white/25' : 'neu-suggest-item';
   const itemTextCls = isGlass ? 'text-white text-sm' : 'text-slate-700 text-sm';
   const iconCls = isGlass ? 'text-white/50 shrink-0 w-4 h-4' : 'text-slate-400 shrink-0 w-4 h-4';
   const actionCls = isGlass
@@ -505,7 +505,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
           </div>
         )}
         </>) : (
-          <div className={`liquid-panel flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${isGlass ? 'bg-slate-950/45 text-white' : 'bg-white/60 text-slate-800'}`}>
+          <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${isGlass ? 'bg-slate-950/45 text-white' : 'bg-white/60 text-slate-800'}`}>
             <header className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">扫描二维码</h2>
               <button type="button" ref={captureCloseRef} aria-label="关闭搜索"
