@@ -94,7 +94,7 @@ export const desktopSettingsSchema: z.ZodType<DesktopSettings> = z.object({
   bgVideo: backgroundSource.optional(),
   bgType: z.enum(['image', 'video', 'default']).optional(),
   bgBlurPx: z.number().int().min(0).max(MAX_WALLPAPER_BLUR_PX).optional(),
-  style: z.enum(['glassmorphism', 'neumorphism']),
+  style: z.enum(['glassmorphism', 'neumorphism', 'liquid-glass']),
   iconSize: z.number().finite().min(24).max(128),
   iconRadiusPct: z.number().finite().min(0).max(50),
   cols: desktopColumnCount,

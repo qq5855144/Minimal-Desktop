@@ -110,7 +110,7 @@ export interface CustomSearchEngine {
 }
 
 // 桌面外观设置
-export type DesktopStyle = 'glassmorphism' | 'neumorphism';
+export type DesktopStyle = 'glassmorphism' | 'neumorphism' | 'liquid-glass';
 export type SearchBarStyle = 'soft' | 'outline';
 export type BgOverlayScheme = 'aurora' | 'sunset' | 'forest' | 'midnight' | 'warm';
 export type DesktopColumnCount = 4 | 5 | 6 | 7 | 8 | 9 | 10;

@@ -30,7 +30,7 @@ const AddEditDialog: React.FC<AddEditDialogProps> = ({
   const isEdit = !!item;
   const { settings } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
-  const t = getPanelTheme(isNeu);
+  const t = getPanelTheme(settings.style);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [iconSource, setIconSource] = useState<IconSource>('auto');

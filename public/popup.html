@@ -90,6 +90,14 @@
       .clip-btn { min-height: 44px; display:flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:11px; background:#0a84ff; color:#fff; font:600 13px inherit; cursor:pointer; transition:opacity .12s,transform .1s; }
       .clip-btn svg { width:15px; height:15px; flex-shrink:0; }
       .clip-btn.secondary { background:#3a3a3c; }
+      [data-desktop-theme="liquid-glass"] body {
+        background: radial-gradient(ellipse at top left,#4d465a,transparent 70%),linear-gradient(135deg,#243751,#151e30);
+      }
+      [data-desktop-theme="liquid-glass"] :is(.page-card,.clip-btn.secondary) {
+        background: linear-gradient(155deg,#ffffff30,#cceaff13);
+        box-shadow: inset 0 1px 1px #fff9,inset 0 -1px 1px #d0eeff55,0 5px 12px #080f233d;
+      }
+      [data-desktop-theme="liquid-glass"] :is(#url,.success-hint) { color:#c0cbde; }
       .clip-btn:hover:not(:disabled) { opacity:.88; }
       .clip-btn:active:not(:disabled) { transform:scale(.98); }
       .clip-btn:disabled { opacity:.4; cursor:default; }

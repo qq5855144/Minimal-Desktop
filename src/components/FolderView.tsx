@@ -219,7 +219,7 @@ const FolderView: React.FC<FolderViewProps> = ({
         onClick={onClose}
       >
         <div
-          className={`absolute inset-0 ${isNeu ? 'neu-bg' : 'bg-black/50 backdrop-blur-sm'}`}
+          className={`absolute inset-0 liquid-folder-backdrop ${isNeu ? 'neu-bg' : 'bg-black/50 backdrop-blur-sm'}`}
         />
 
         <div
@@ -268,7 +268,7 @@ const FolderView: React.FC<FolderViewProps> = ({
           {/* ── 3×3 固定 9 格网格 ── */}
           <div
             ref={gridRef}
-            className={`${isNeu ? 'neu-raised' : 'glass'} rounded-3xl p-4`}
+            className={`${isNeu ? 'neu-raised' : 'glass'} liquid-folder-open rounded-3xl p-4`}
           >
             <div className="grid grid-cols-3 gap-3">
               {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => {

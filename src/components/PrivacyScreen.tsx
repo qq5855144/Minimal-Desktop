@@ -56,7 +56,7 @@ const NumPad: React.FC<{ onPress: (v: string) => void; onDelete: () => void; dis
         return (
           <button key={k} type="button" disabled={disabled}
             onPointerDown={(e) => { e.preventDefault(); if (!disabled) isDel ? onDelete() : onPress(k); }}
-            className={`h-11 rounded-xl text-lg font-medium text-white flex items-center justify-center
+            className={`liquid-control h-11 rounded-xl text-lg font-medium text-white flex items-center justify-center
               transition-all duration-100 active:scale-95
               ${disabled ? 'opacity-30 cursor-not-allowed' : ''}
               ${isDel ? 'bg-white/10 hover:bg-white/18' : 'bg-white/18 hover:bg-white/28'}`}

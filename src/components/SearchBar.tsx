@@ -14,6 +14,7 @@ const SearchBar: React.FC = () => {
   const shellRef = useRef<HTMLDivElement>(null);
   const { settings } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
+  const isLiquid = settings.style === 'liquid-glass';
   const isOutline = settings.searchBarStyle === 'outline';
 
   const currentEngine = getEngineById(
@@ -37,7 +38,7 @@ const SearchBar: React.FC = () => {
     : isNeu
       ? 'flex h-[42px] items-center gap-2 rounded-full px-3 transition-all duration-200 neu-raised-focused'
       : 'flex h-[42px] items-center gap-2 rounded-full bg-white/25 px-3 shadow-lg transition-all duration-200';
-  const formStyle = isOutline || isNeu
+  const formStyle = isOutline || isNeu || isLiquid
     ? {}
     : { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' };
   const inputCls = isNeu
@@ -49,7 +50,8 @@ const SearchBar: React.FC = () => {
       {/* 搜索栏外壳：点击任意位置打开搜索专用屏 */}
       <div
         ref={shellRef}
-        className={formCls}
+        className={`${formCls} liquid-search`}
+        data-search-style={isOutline ? 'outline' : 'soft'}
         style={formStyle}
         onClick={() => setSearchMode('keyboard')}
         role="button"

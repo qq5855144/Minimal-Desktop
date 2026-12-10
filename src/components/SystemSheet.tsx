@@ -1,10 +1,11 @@
 import { ChevronLeft, X } from 'lucide-react';
 import React from 'react';
 import { getPanelTheme } from '@/lib/panelTheme';
+import type { DesktopStyle } from '@/types';
 
 interface SystemSheetProps {
   open: boolean;
-  isNeu: boolean;
+  theme: DesktopStyle;
   title: string;
   onClose: () => void;
   onBack?: () => void;
@@ -14,10 +15,10 @@ interface SystemSheetProps {
 
 /** 设置与同步共用的紧凑型响应式弹层。 */
 const SystemSheet: React.FC<SystemSheetProps> = ({
-  open, isNeu, title,
+  open, theme, title,
   onClose, onBack, children, bodyClassName = 'overflow-y-auto',
 }) => {
-  const t = getPanelTheme(isNeu);
+  const t = getPanelTheme(theme);
   if (!open) return null;
 
   return (

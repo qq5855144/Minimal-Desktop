@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useDesktop } from '@/contexts/DesktopContext';
 import { minimumRowsForEnabledWidgets } from '@/lib/layoutEngine';
 import { getPanelTheme } from '@/lib/panelTheme';
+import { DESKTOP_THEME_NAMES } from '@/lib/desktopTheme';
 import { DEFAULT_BG_IMAGE, defaultDesktopData } from '@/lib/storage';
 import { normalizeHttpUrl } from '@/lib/urlSafety';
 import { deepClone } from '@/lib/utils/deepClone';
@@ -115,7 +116,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ open, onClose, onOpenDrive 
   // 每次打开面板时生成新随机基数，保证每次壁纸不同
   const sessionSeedRef = useRef(Math.floor(Math.random() * 10000));
   const isNeu = settings.style === 'neumorphism';
-  const t = getPanelTheme(isNeu);
+  const t = getPanelTheme(settings.style);
 
   const updateBackground = useCallback((
     next: Pick<DesktopSettings, 'bgImage' | 'bgVideo' | 'bgType' | 'bgBlurPx'>,
@@ -392,7 +393,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
         },
         { id: 'view' as Panel, icon: <LayoutGrid className="w-5 h-5" />, label: '应用视图设置', desc: `图标 ${settings.iconSize}px · ${gridCols} 列`, color: 'bg-indigo-500', disabled: false },
         { id: 'drive' as const, icon: <Cloud className="w-5 h-5" />, label: '云盘', desc: 'GitHub 私有文件存储', color: 'bg-teal-600', disabled: false },
-        { id: 'style' as Panel, icon: <Palette className="w-5 h-5" />, label: '风格设置', desc: isNeu ? '新拟态' : '毛玻璃', color: 'bg-purple-500', disabled: false },
+        { id: 'style' as Panel, icon: <Palette className="w-5 h-5" />, label: '风格设置', desc: DESKTOP_THEME_NAMES[settings.style] ?? DESKTOP_THEME_NAMES.glassmorphism, color: 'bg-purple-500', disabled: false },
         {
           id: 'widgets' as Panel,
           icon: <Layers className="w-5 h-5" />,
@@ -724,9 +725,10 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
 
   // ── 风格设置面板 ──
   const renderStyle = () => {
-    const styles: { id: DesktopStyle; label: string; desc: string }[] = [
-      { id: 'glassmorphism', label: '毛玻璃', desc: '半透明磨砂质感，背景虚化' },
-      { id: 'neumorphism', label: '新拟态', desc: '柔和浮雕，光影立体感' },
+    const styles: { id: DesktopStyle; desc: string }[] = [
+      { id: 'glassmorphism', desc: '半透明磨砂质感，背景虚化' },
+      { id: 'liquid-glass', desc: '通透底色，边缘高光随壁纸显色' },
+      { id: 'neumorphism', desc: '柔和浮雕，光影立体感' },
     ];
     return (
       <div className="px-5 py-4 space-y-4">
@@ -735,6 +737,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
             <button
               key={s.id}
               type="button"
+              aria-pressed={settings.style === s.id}
               onClick={() => updateSettings({ style: s.id })}
               className={`flex items-center gap-3 w-full rounded-2xl px-4 py-3.5 border transition-colors ${
                 settings.style === s.id
@@ -748,7 +751,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
                 {settings.style === s.id && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
               </div>
               <div className="text-left">
-                <p className={`text-sm font-medium ${settings.style === s.id ? 'text-primary' : t.textPrimary}`}>{s.label}</p>
+                <p className={`text-sm font-medium ${settings.style === s.id && settings.style !== 'liquid-glass' ? 'text-primary' : t.textPrimary}`}>{DESKTOP_THEME_NAMES[s.id]}</p>
                 <p className={`text-xs ${t.textDim}`}>{s.desc}</p>
               </div>
             </button>
@@ -808,7 +811,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
                   onClick={() => updateSettings({ searchBarStyle: option.id })}
                   className={`rounded-xl border p-2 transition-colors ${active ? 'border-primary bg-primary/10' : `${t.itemBorder} ${t.itemBg}`}`}
                 >
-                  <div className={`flex h-8 items-center gap-1.5 px-2 ${option.id === 'outline' ? 'rounded-[12px]' : 'rounded-full'} ${option.shell} ${isNeu ? 'border-slate-300' : ''}`}>
+                  <div data-search-style={option.id} className={`liquid-search flex h-8 items-center gap-1.5 px-2 ${option.id === 'outline' ? 'rounded-[12px]' : 'rounded-full'} ${option.shell} ${isNeu ? 'border-slate-300' : ''}`}>
                     <span className={`h-4 w-4 rounded-md ${isNeu ? 'bg-slate-400' : 'bg-white/90'}`} />
                     <span className={`h-1 flex-1 rounded-full ${isNeu ? 'bg-slate-400/45' : 'bg-white/65'}`} />
                     <span className={`h-2.5 w-2.5 rounded-full border ${isNeu ? 'border-slate-400' : 'border-white/80'}`} />
@@ -830,7 +833,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
     main: { title: '设置' },
     bg: { title: '背景' },
     view: { title: '应用视图' },
-    style: { title: '桌面风格' },
+    style: { title: '全局风格' },
     widgets: { title: '桌面组件' },
     about: { title: '关于' },
   };
@@ -839,7 +842,7 @@ const applyRemoteImage = useCallback(async (url: string): Promise<boolean> => {
   return (
     <SystemSheet
       open={open}
-      isNeu={isNeu}
+      theme={settings.style}
       title={meta.title}
       onClose={handleClose}
       onBack={panel === 'main' ? undefined : () => setPanel('main')}

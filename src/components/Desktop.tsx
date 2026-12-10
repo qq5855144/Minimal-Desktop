@@ -1614,6 +1614,7 @@ const Desktop: React.FC = () => {
       {contextMenu && !isDragging && (
         <React.Suspense fallback={null}><ContextMenu
           pos={contextMenu}
+          theme={settings.style}
           onWeatherSizeChange={(id, size) => { if (!setWeatherSize(id, size)) toast.error('空间不足'); }}
           onEdit={(id) => {
             // 先在普通桌面页查找

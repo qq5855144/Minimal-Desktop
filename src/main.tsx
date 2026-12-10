@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import { AppWrapper } from "./components/common/PageMeta.tsx";
 import "./index.css";
+import "./liquidGlass.css";
 
 // GitHub Pages 404.html 会把 SPA 子路径编码为 ?p=/...&q=...。
 // 在模块入口中恢复 URL，避免为了路由兼容放宽 CSP 允许内联脚本。

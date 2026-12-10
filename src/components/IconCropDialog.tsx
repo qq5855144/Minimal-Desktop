@@ -209,7 +209,7 @@ const IconCropDialog: React.FC<IconCropDialogProps> = ({ src, initialCrop, onCon
       onClick={onCancel}
     >
       <div
-        className="w-[90%] max-w-sm rounded-2xl overflow-hidden flex flex-col bg-zinc-900 shadow-2xl"
+        className="w-[90%] max-w-sm rounded-2xl overflow-hidden flex flex-col bg-zinc-900 shadow-2xl liquid-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 标题栏 */}

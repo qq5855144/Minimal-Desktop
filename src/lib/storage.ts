@@ -1,6 +1,7 @@
 import type { PrivacyVault } from '@/lib/privacyCrypto';
 import type { DesktopData, SyncConfig, WidgetType } from '@/types';
 import { CURRENT_DESKTOP_VERSION, parseDesktopData, privacyVaultSchema } from './desktopSchema';
+import { DESKTOP_SETTINGS_KEY } from './desktopTheme';
 import { findFirstAvailableSlot, LAYOUT_LIMITS, normalizeDesktopColumnCount } from './layoutEngine';
 import { normalizeOrientationSettings } from './orientationLayout';
 import { normalizeWallpaperBlur } from './wallpaperBlur';
@@ -283,8 +284,6 @@ export function clearSyncConfig(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SYNC_CONFIG_CHANGED_EVENT));
 }
 
-const SETTINGS_KEY = 'ios_desktop_settings';
-
 // 内置默认壁纸（本地资源，导出供其他模块引用）
 export const DEFAULT_BG_IMAGE = `${import.meta.env.BASE_URL}images/wallpaper-default.webp?v=b0da2e8c`;
 
@@ -328,7 +327,7 @@ const BUILTIN_DEFAULT_SETTINGS: import('@/types').DesktopSettings = {
 
 export function loadSettings(): import('@/types').DesktopSettings {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    const raw = localStorage.getItem(DESKTOP_SETTINGS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       delete parsed.pixabayKey; // 已移除共享/客户端壁纸 API Key 方案
@@ -356,7 +355,7 @@ export function saveSettings(s: import('@/types').DesktopSettings): boolean {
     s.bgImage?.startsWith('blob:') ? '__idb_wallpaper__' : s.bgImage;
   const toSave = { ...s, bgVideo, bgImage };
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));
+    localStorage.setItem(DESKTOP_SETTINGS_KEY, JSON.stringify(toSave));
     return true;
   } catch {
     return false;

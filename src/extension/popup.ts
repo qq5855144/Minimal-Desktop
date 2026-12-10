@@ -6,8 +6,14 @@
  */
 
 import { extractSiteName } from '../lib/webClip';
+import { DESKTOP_SETTINGS_KEY } from '../lib/desktopTheme';
 
 async function init() {
+  try {
+    const settings = JSON.parse(localStorage.getItem(DESKTOP_SETTINGS_KEY) ?? 'null');
+    if (settings?.style === 'liquid-glass') document.documentElement.dataset.desktopTheme = settings.style;
+  } catch { /* The toolbar popup can use its default colors if storage is unavailable. */ }
+
   const faviconEl  = document.getElementById('favicon') as HTMLImageElement;
   const faviconPh  = document.getElementById('favicon-ph') as HTMLElement;
   const titleEl    = document.getElementById('title') as HTMLElement;

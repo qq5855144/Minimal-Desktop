@@ -262,6 +262,7 @@ const AppIcon: React.FC<AppIconProps> = ({
       const previewGrid = getFolderPreviewGrid(folderLayout);
       const preview = (item.children || []).slice(0, previewGrid.rows * previewGrid.cols);
       const isNeu = settings.style === 'neumorphism';
+      const isLiquid = settings.style === 'liquid-glass';
       const cellPx = isExpandedFolder
         ? expandedFolderLayout!.previewCellPx
         : metrics.folderPreviewCellPx;
@@ -297,9 +298,11 @@ const AppIcon: React.FC<AppIconProps> = ({
                 ? `repeat(${previewGrid.rows}, ${cellPx}px)`
                 : undefined,
             } : {}),
-            background: isNeu ? '#e8edf5' : 'rgba(255,255,255,0.18)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
+            ...(isLiquid ? {} : {
+              background: isNeu ? '#e8edf5' : 'rgba(255,255,255,0.18)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+            }),
           }}
         >
           {preview.length > 0 ? (

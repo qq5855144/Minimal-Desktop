@@ -141,6 +141,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
   const abortRef = useRef<AbortController | null>(null);
 
   const isNeu = settings.style === 'neumorphism';
+  const isLiquid = settings.style === 'liquid-glass';
   const isOutline = settings.searchBarStyle === 'outline';
   const currentEngine = getEngineById(
     settings.searchEngine ?? 'bing',
@@ -334,7 +335,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
     ? 'flex-1 min-w-0 bg-transparent text-white placeholder:text-white/50 outline-none text-sm'
     : 'flex-1 min-w-0 bg-transparent text-slate-700 placeholder:text-slate-400 outline-none text-sm';
   const labelCls = isGlass ? 'text-white/70 text-sm font-medium' : 'text-slate-500 text-sm font-medium';
-  const itemBg = isGlass ? 'bg-white/15 hover:bg-white/25' : 'neu-suggest-item';  // 拟态用专属样式
+  const itemBg = isGlass ? 'liquid-control bg-white/15 hover:bg-white/25' : 'neu-suggest-item';
   const itemTextCls = isGlass ? 'text-white text-sm' : 'text-slate-700 text-sm';
   const iconCls = isGlass ? 'text-white/50 shrink-0 w-4 h-4' : 'text-slate-400 shrink-0 w-4 h-4';
   const actionCls = isGlass
@@ -370,7 +371,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
       {/* 键盘只约束输入框和列表。背景铺满页面，避免视口缩短时露出一条底色。 */}
       <div aria-hidden="true" data-search-backdrop="true"
         className={`pointer-events-none absolute inset-0 min-h-[100lvh] ${backdrop}`}
-        style={isGlass ? { backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)' } : undefined} />
+        style={isGlass && !isLiquid ? { backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)' } : undefined} />
       <div className="absolute flex min-h-0 max-w-xl -translate-x-1/2 flex-col gap-3 overflow-hidden"
         style={{
           left: visual.left + visual.width / 2,
@@ -384,8 +385,9 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
         {showSearch ? (<>
         {/* 搜索栏 */}
         <form className="shrink-0" onSubmit={handleSubmit}>
-          <div ref={searchBarRef} className={inputBar}
-            style={isGlass && !isOutline ? { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' } : undefined}>
+          <div ref={searchBarRef} className={`${inputBar} liquid-search`}
+            data-search-style={isOutline ? 'outline' : 'soft'}
+            style={isGlass && !isOutline && !isLiquid ? { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' } : undefined}>
             <SearchEngineButton ref={engineButtonRef} engine={currentEngine}
               expanded={enginePanelOpen} largeTarget onClick={openEnginePanel} />
 
@@ -503,7 +505,7 @@ const SearchScreen: React.FC<SearchScreenProps> = ({ mode, onModeChange }) => {
           </div>
         )}
         </>) : (
-          <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${isGlass ? 'bg-slate-950/45 text-white' : 'bg-white/60 text-slate-800'}`}>
+          <div className={`liquid-panel flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${isGlass ? 'bg-slate-950/45 text-white' : 'bg-white/60 text-slate-800'}`}>
             <header className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">扫描二维码</h2>
               <button type="button" ref={captureCloseRef} aria-label="关闭搜索"

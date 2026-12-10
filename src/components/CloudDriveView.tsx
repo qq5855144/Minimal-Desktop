@@ -91,7 +91,7 @@ function sharedUrl(owner: string, file: CloudDriveFile): string {
 export default function CloudDriveView() {
   const { settings } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
-  const t = getPanelTheme(isNeu);
+  const t = getPanelTheme(settings.style);
   const [params, setParams] = useSearchParams();
   const folderId = params.get('folder');
   const sharedOwner = params.get('owner');
@@ -461,7 +461,7 @@ export default function CloudDriveView() {
         )}
       </div>
 
-      <SystemSheet open={!!action} isNeu={isNeu} title={actionTitle} onClose={clearAction} bodyClassName="overflow-y-auto p-4">
+      <SystemSheet open={!!action} theme={settings.style} title={actionTitle} onClose={clearAction} bodyClassName="overflow-y-auto p-4">
         {action?.kind === 'preferences' && (
           <div className="drive-sheet-list">
             <button type="button" role="switch" aria-checked={accelerate} disabled={!!work}

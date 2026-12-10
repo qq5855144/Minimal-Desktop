@@ -450,6 +450,7 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
 }) => {
   const { settings, updateSettings, viewport } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
+  const isLiquid = settings.style === 'liquid-glass';
   const [showAdd, setShowAdd] = useState(false);
   const [editingEngine, setEditingEngine] = useState<AnyEngine | null>(null);
   const [engineMenu, setEngineMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -590,19 +591,21 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
         aria-modal="true"
         aria-label="选择搜索引擎"
         tabIndex={-1}
-        className={`fixed overflow-y-auto overscroll-contain rounded-2xl outline-none ${placement?.upward ? 'animate-drop-up' : 'animate-drop-down'}`}
+        className={`fixed overflow-y-auto overscroll-contain rounded-2xl outline-none liquid-panel ${placement?.upward ? 'animate-drop-up' : 'animate-drop-down'}`}
         style={{
           display: placement ? undefined : 'none',
           left: placement?.left,
           width: placement?.width,
           ...placement?.position,
-          background: isNeu ? '#e8edf5' : 'rgba(28,28,32,0.94)',
-          backdropFilter: isNeu ? undefined : 'blur(24px)',
-          WebkitBackdropFilter: isNeu ? undefined : 'blur(24px)',
-          border: isNeu ? '1px solid rgba(255,255,255,0.5)' : '1px solid rgba(255,255,255,0.13)',
-          boxShadow: isNeu
-            ? '8px 10px 26px rgba(151,163,180,0.58), -6px -6px 18px rgba(255,255,255,0.94)'
-            : '0 8px 32px rgba(0,0,0,0.45)',
+          ...(isLiquid ? {} : {
+            background: isNeu ? '#e8edf5' : 'rgba(28,28,32,0.94)',
+            backdropFilter: isNeu ? undefined : 'blur(24px)',
+            WebkitBackdropFilter: isNeu ? undefined : 'blur(24px)',
+            border: isNeu ? '1px solid rgba(255,255,255,0.5)' : '1px solid rgba(255,255,255,0.13)',
+            boxShadow: isNeu
+              ? '8px 10px 26px rgba(151,163,180,0.58), -6px -6px 18px rgba(255,255,255,0.94)'
+              : '0 8px 32px rgba(0,0,0,0.45)',
+          }),
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -692,17 +695,19 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
             ref={engineMenuRef}
             role="menu"
             aria-label="搜索引擎操作"
-            className="fixed z-[210] rounded-2xl overflow-y-auto overscroll-contain shadow-2xl animate-scale-in p-1.5"
+            className="fixed z-[210] rounded-2xl overflow-y-auto overscroll-contain shadow-2xl animate-scale-in p-1.5 liquid-panel"
             style={{
               left,
               top,
               width: menuWidth,
               maxHeight: menuHeight,
-              background: isNeu ? '#e8edf5' : 'rgba(30,30,40,0.94)',
-              backdropFilter: isNeu ? undefined : 'blur(24px)',
-              WebkitBackdropFilter: isNeu ? undefined : 'blur(24px)',
-              border: isNeu ? '1px solid rgba(255,255,255,0.5)' : '1px solid rgba(255,255,255,0.15)',
-              boxShadow: isNeu ? '6px 8px 22px rgba(151,163,180,0.58), -4px -4px 12px rgba(255,255,255,0.94)' : undefined,
+              ...(isLiquid ? {} : {
+                background: isNeu ? '#e8edf5' : 'rgba(30,30,40,0.94)',
+                backdropFilter: isNeu ? undefined : 'blur(24px)',
+                WebkitBackdropFilter: isNeu ? undefined : 'blur(24px)',
+                border: isNeu ? '1px solid rgba(255,255,255,0.5)' : '1px solid rgba(255,255,255,0.15)',
+                boxShadow: isNeu ? '6px 8px 22px rgba(151,163,180,0.58), -4px -4px 12px rgba(255,255,255,0.94)' : undefined,
+              }),
             }}
             onClick={(event) => event.stopPropagation()}
           >

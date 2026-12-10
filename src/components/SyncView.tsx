@@ -64,7 +64,7 @@ interface PendingRestore {
 const SyncView: React.FC<SyncViewProps> = ({ open, onClose }) => {
   const { savedData, persistedData, flushDesktopSave, importData, resetPrivacyLock, settings, updateSettings } = useDesktop();
   const isNeu = settings.style === 'neumorphism';
-  const t = getPanelTheme(isNeu);
+  const t = getPanelTheme(settings.style);
 
   const [config, setConfig] = useState<SyncConfig>(DEFAULT_CONFIG);
   const [tokenInput, setTokenInput] = useState('');
@@ -457,7 +457,7 @@ const SyncView: React.FC<SyncViewProps> = ({ open, onClose }) => {
   return (
     <SystemSheet
       open={open}
-      isNeu={isNeu}
+      theme={settings.style}
       title="云同步"
       onClose={onClose}
       bodyClassName="overflow-y-auto px-4 py-3"

@@ -11,7 +11,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { useViewportGeometry } from '@/hooks/use-viewport-geometry';
 import { clampFloatingPosition } from '@/lib/viewport';
-import type { FolderLayout } from '@/types';
+import type { DesktopStyle, FolderLayout } from '@/types';
 
 export interface ContextMenuPosition {
   x: number;
@@ -25,6 +25,7 @@ export interface ContextMenuPosition {
 
 interface ContextMenuProps {
   pos: ContextMenuPosition;
+  theme: DesktopStyle;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onRenameFolder?: (id: string) => void;
@@ -39,6 +40,7 @@ const MENU_W = 160;
 
 const ContextMenu: React.FC<ContextMenuProps> = ({
   pos,
+  theme,
   onEdit,
   onDelete,
   onRenameFolder,
@@ -95,13 +97,15 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
         ref={menuRef}
         role="menu"
         aria-label="项目操作"
-        className="fixed z-[70] rounded-2xl overflow-hidden shadow-2xl animate-scale-in"
+        className="fixed z-[70] rounded-2xl overflow-hidden shadow-2xl animate-scale-in liquid-panel"
         style={{
           left, top, width: MENU_W,
-          background: 'rgba(30,30,40,0.90)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          border: '1px solid rgba(255,255,255,0.15)',
+          ...(theme === 'liquid-glass' ? {} : {
+            background: 'rgba(30,30,40,0.90)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+            border: '1px solid rgba(255,255,255,0.15)',
+          }),
         }}
       >
         <div className="p-1.5 flex flex-col gap-0.5">

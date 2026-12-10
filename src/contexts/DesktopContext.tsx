@@ -230,6 +230,12 @@ export const DesktopProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const viewport = useViewportGeometry();
   const isLandscape = viewport.isLandscape;
   const [settings, setSettings] = useState(() => normalizeOrientationSettings(loadSettings()));
+  useLayoutEffect(() => {
+    // Portaled dialogs and standalone routes inherit the same theme from the document.
+    const root = document.documentElement;
+    root.dataset.desktopTheme = settings.style;
+    return () => { delete root.dataset.desktopTheme; };
+  }, [settings.style]);
   const lastDesktopStorageRef = useRef<string | null>(null);
   const [savedData, setSavedData] = useState<DesktopData>(() => {
     lastDesktopStorageRef.current = readDesktopStorage();

@@ -6,6 +6,7 @@ import {
   loadDesktopData,
   loadSettings,
   loadSyncConfig,
+  saveSettings,
   saveSyncConfig,
   updateSyncConfig,
   WIDGET_ITEMS,
@@ -118,6 +119,11 @@ describe('sync credential storage', () => {
       style: 'glassmorphism', iconSize: 46, iconRadiusPct: 25, cols: 4, rows: 8,
     }));
     expect(loadSettings().searchBarStyle).toBe('soft');
+  });
+
+  it('persists the liquid glass style in desktop settings', () => {
+    expect(saveSettings({ ...loadSettings(), style: 'liquid-glass' })).toBe(true);
+    expect(loadSettings().style).toBe('liquid-glass');
   });
 
   it('loads and normalizes the remembered portrait column count', () => {

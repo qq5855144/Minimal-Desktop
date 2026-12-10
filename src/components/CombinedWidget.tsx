@@ -41,6 +41,7 @@ function getLunarDate(date: Date): string {
 const CombinedWidget: React.FC = () => {
   const { settings } = useDesktop();
   const isOutline = settings.searchBarStyle === 'outline';
+  const isLiquid = settings.style === 'liquid-glass';
   const now = useMinuteClock();
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
@@ -104,12 +105,13 @@ const CombinedWidget: React.FC = () => {
         <form
           ref={shellRef}
           onSubmit={handleSubmit}
-          className={isOutline
+          data-search-style={isOutline ? 'outline' : 'soft'}
+          className={`liquid-search ${isOutline
             ? `flex h-[42px] items-center gap-2 rounded-[12px] border-2 border-white/90 bg-transparent px-3 transition-all duration-200 ${focused ? 'shadow-[0_0_0_2px_rgba(255,255,255,0.22)]' : 'shadow-[0_4px_14px_rgba(0,0,0,0.10)]'}`
             : `flex h-[42px] items-center gap-2 rounded-full px-3 transition-all duration-200 ${
               focused ? 'bg-white/25 ring-2 ring-white/40 shadow-lg' : 'bg-white/15 hover:bg-white/20'
-            }`}
-          style={isOutline ? {} : { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}
+            }`}`}
+          style={isOutline || isLiquid ? {} : { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}
         >
           {/* 搜索引擎图标（可点击） */}
           <SearchEngineButton engine={currentEngine} expanded={panelOpen} onClick={openPanel} />

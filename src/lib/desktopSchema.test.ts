@@ -88,6 +88,14 @@ describe('desktop backup schema', () => {
     if (result.ok) expect(result.data.settings?.bgBlurPx).toBe(32);
   });
 
+  it.each(['glassmorphism', 'neumorphism', 'liquid-glass'])('restores the %s desktop style from a backup', (style) => {
+    const result = parseDesktopBackup({
+      ...validData,
+      settings: { style, iconSize: 46, iconRadiusPct: 25, cols: 4, rows: 8 },
+    });
+    expect(result.ok && result.data.settings?.style).toBe(style);
+  });
+
   it('accepts 10 desktop columns and rejects values above the supported maximum', () => {
     const settings = {
       style: 'glassmorphism',

@@ -1,6 +1,5 @@
-// 面板双风格主题工具
-// glassmorphism: 深色毛玻璃  neumorphism: 浅色新拟态
 import type React from 'react';
+import type { DesktopStyle } from '@/types';
 
 export interface PanelTheme {
   // 底部 sheet 背景 + 边框
@@ -44,8 +43,8 @@ export interface PanelTheme {
   tabInactiveText: string;
 }
 
-export function getPanelTheme(isNeu: boolean): PanelTheme {
-  if (isNeu) {
+export function getPanelTheme(style: DesktopStyle): PanelTheme {
+  if (style === 'neumorphism') {
     return {
       sheetBg: 'bg-[#e8edf5]',
       sheetBorder: 'border-t border-white/50',
@@ -77,7 +76,7 @@ export function getPanelTheme(isNeu: boolean): PanelTheme {
       tabInactiveText: 'text-gray-400',
     };
   }
-  return {
+  const glass: PanelTheme = {
     sheetBg: 'backdrop-blur-2xl',
     sheetBorder: 'border-t border-white/10',
     sheetStyle: {
@@ -105,5 +104,20 @@ export function getPanelTheme(isNeu: boolean): PanelTheme {
     tabActive: 'bg-white/20',
     tabActiveText: 'text-white',
     tabInactiveText: 'text-white/40',
+  };
+  if (style !== 'liquid-glass') return glass;
+  return {
+    ...glass,
+    sheetBg: 'liquid-panel',
+    sheetStyle: undefined,
+    sheetBorder: 'border-t border-white/20',
+    itemBg: 'liquid-control',
+    itemBorder: 'border-white/20',
+    closeBtn: 'liquid-control',
+    textMuted: 'text-white/80',
+    textDim: 'text-white/65',
+    labelCls: 'text-sm text-white/80',
+    inputCls: `${glass.inputCls} liquid-control`,
+    selectCls: `${glass.selectCls} liquid-control`,
   };
 }
