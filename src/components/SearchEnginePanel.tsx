@@ -1,8 +1,6 @@
 /**
  * SearchEnginePanel
- * 搜索引擎选择面板 + 添加自定义引擎对话框
- * 以搜索框为对齐基准：面板竖直中轴与搜索框中轴对齐（竖向对齐）、
- * 宽度不超过搜索框，横屏扩列后依然与搜索框保持对齐。
+ * 搜索引擎列表靠搜索框定位。编辑表单独立适配可视视口，避免被软键盘挤到顶部。
  * 图标使用用户提供的内联 SVG data URL，无需网络请求
  */
 
@@ -226,6 +224,7 @@ const EngineEditorForm: React.FC<EngineEditorFormProps> = ({
   );
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fieldsRef = useRef<HTMLDivElement>(null);
 
   const parsed = parseEngineUrl(rawUrl);
   const displayName = customName.trim() || parsed?.name || '';
@@ -240,6 +239,25 @@ const EngineEditorForm: React.FC<EngineEditorFormProps> = ({
   useEffect(() => {
     if (!initialEngine && parsed?.name && !customName) setCustomName(parsed.name);
   }, [customName, initialEngine, parsed?.name]);
+
+  // 横屏键盘可能只留出一行输入空间。只滚动表单内容，避免再次平移页面。
+  useLayoutEffect(() => {
+    const fields = fieldsRef.current;
+    if (!fields || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const input = document.activeElement;
+      if (!(input instanceof HTMLInputElement) || !fields.contains(input)) return;
+      const area = fields.getBoundingClientRect();
+      const field = input.getBoundingClientRect();
+      if (field.top < area.top || area.height < field.height) {
+        fields.scrollTop += field.top - area.top;
+      } else if (field.bottom > area.bottom) {
+        fields.scrollTop += field.bottom - area.bottom;
+      }
+    });
+    observer.observe(fields);
+    return () => observer.disconnect();
+  }, []);
 
   // 选择本地图片文件
   const handleLocalIconChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -282,77 +300,81 @@ const EngineEditorForm: React.FC<EngineEditorFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="p-4 space-y-3">
-      <p className={`${isNeu ? 'text-slate-800' : 'text-white'} text-sm font-semibold`}>
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+      <h2 className={`shrink-0 px-4 pb-2 pt-3 text-sm font-semibold ${isNeu ? 'text-slate-800' : 'text-white'}`}>
         {initialEngine ? '编辑搜索引擎' : '添加搜索引擎'}
-      </p>
+      </h2>
 
-      {/* URL 输入 */}
-      <input
-        type="text"
-        value={rawUrl}
-        onChange={(e) => handleUrlChange(e.target.value)}
-        placeholder="输入搜索引擎网址，如 https://bing.com"
-        className={`w-full rounded-xl text-sm px-3 py-2 outline-none focus:ring-1 ${isNeu
-          ? 'bg-[#e8edf5] text-slate-800 placeholder:text-slate-400 shadow-[inset_3px_3px_8px_rgba(151,163,180,0.42),inset_-3px_-3px_8px_rgba(255,255,255,0.9)] focus:ring-primary/30'
-          : 'bg-white/10 text-white placeholder:text-white/40 focus:ring-white/40'}`}
-        style={{ fontSize: 16 }}
-        autoComplete="off"
-        autoCapitalize="none"
-      />
+      <div ref={fieldsRef} className="min-h-0 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-1">
+        {/* URL 输入 */}
+        <input
+          type="text"
+          value={rawUrl}
+          onChange={(e) => handleUrlChange(e.target.value)}
+          aria-label="搜索引擎网址"
+          placeholder="输入搜索引擎网址，如 https://bing.com"
+          className={`w-full rounded-xl text-sm px-3 py-2 outline-none focus:ring-1 ${isNeu
+            ? 'bg-[#e8edf5] text-slate-800 placeholder:text-slate-400 shadow-[inset_3px_3px_8px_rgba(151,163,180,0.42),inset_-3px_-3px_8px_rgba(255,255,255,0.9)] focus:ring-primary/30'
+            : 'bg-white/10 text-white placeholder:text-white/40 focus:ring-white/40'}`}
+          style={{ fontSize: 16 }}
+          autoComplete="off"
+          autoCapitalize="none"
+        />
 
-      {/* 自动识别预览 */}
-      {parsed && (
-        <div className={`flex items-center gap-3 rounded-xl px-3 py-2 ${isNeu ? 'bg-[#e8edf5] shadow-[5px_6px_14px_rgba(151,163,180,0.42),-4px_-4px_12px_rgba(255,255,255,0.9)]' : 'bg-white/8'}`}>
-          {/* 图标区：点击可替换为本地图片 */}
-          <button
-            type="button"
-            title="点击选择本地图标"
-            onClick={() => fileInputRef.current?.click()}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 relative group overflow-hidden hover:ring-2 transition-all ${isNeu ? 'bg-[#e8edf5] hover:ring-primary/30 shadow-[4px_5px_11px_rgba(151,163,180,0.46),-3px_-3px_9px_rgba(255,255,255,0.9)]' : 'hover:ring-white/40'}`}
-            style={isNeu ? undefined : { background: 'rgba(255,255,255,0.12)' }}
-          >
-            {previewCandidates.length > 0 ? (
-              <MultiSourceImg
-                candidates={previewCandidates}
-                alt={displayName}
-                size={28}
-                fallbackColor={initialEngine?.color ?? parsed.color}
-                fallbackLetter={displayName.slice(0, 1) || '?'}
-              />
-            ) : (
-              <span className={`${isNeu ? 'text-slate-700' : 'text-white'} font-bold text-sm`}>{displayName.slice(0, 1) || '?'}</span>
-            )}
-            <span className="absolute inset-0 bg-black/40 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <span className="text-white text-[9px] leading-tight text-center px-0.5">本地<br/>图标</span>
-            </span>
-          </button>
-
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleLocalIconChange} />
-
-          <input
-            type="text"
-            value={customName}
-            onChange={(e) => setCustomName(e.target.value)}
-            placeholder="引擎名称"
-            className={`flex-1 min-w-0 bg-transparent text-sm outline-none pb-0.5 border-b ${isNeu ? 'text-slate-800 placeholder:text-slate-400 border-slate-200' : 'text-white placeholder:text-white/40 border-white/20'}`}
-            style={{ fontSize: 15 }}
-          />
-
-          {selectedIconUrl && (
-            <button type="button" title="重新自动识别图标" onClick={() => setSelectedIconUrl(null)}
-              className={`shrink-0 transition-colors ${isNeu ? 'text-slate-400 hover:text-slate-700' : 'text-white/40 hover:text-white/80'}`}>
-              <X className="w-3.5 h-3.5" />
+        {/* 自动识别预览 */}
+        {parsed && (
+          <div className={`flex items-center gap-3 rounded-xl px-3 py-2 ${isNeu ? 'bg-[#e8edf5] shadow-[5px_6px_14px_rgba(151,163,180,0.42),-4px_-4px_12px_rgba(255,255,255,0.9)]' : 'bg-white/8'}`}>
+            {/* 图标区：点击可替换为本地图片 */}
+            <button
+              type="button"
+              title="点击选择本地图标"
+              onClick={() => fileInputRef.current?.click()}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 relative group overflow-hidden hover:ring-2 transition-all ${isNeu ? 'bg-[#e8edf5] hover:ring-primary/30 shadow-[4px_5px_11px_rgba(151,163,180,0.46),-3px_-3px_9px_rgba(255,255,255,0.9)]' : 'hover:ring-white/40'}`}
+              style={isNeu ? undefined : { background: 'rgba(255,255,255,0.12)' }}
+            >
+              {previewCandidates.length > 0 ? (
+                <MultiSourceImg
+                  candidates={previewCandidates}
+                  alt={displayName}
+                  size={28}
+                  fallbackColor={initialEngine?.color ?? parsed.color}
+                  fallbackLetter={displayName.slice(0, 1) || '?'}
+                />
+              ) : (
+                <span className={`${isNeu ? 'text-slate-700' : 'text-white'} font-bold text-sm`}>{displayName.slice(0, 1) || '?'}</span>
+              )}
+              <span className="absolute inset-0 bg-black/40 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="text-white text-[9px] leading-tight text-center px-0.5">本地<br/>图标</span>
+              </span>
             </button>
-          )}
-        </div>
-      )}
 
-      {rawUrl.trim().length > 0 && !parsed && (
-        <p className="text-yellow-400 text-xs">请输入有效的网址</p>
-      )}
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleLocalIconChange} />
 
-      <div className="flex gap-2 pt-1">
+            <input
+              type="text"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              aria-label="引擎名称"
+              placeholder="引擎名称"
+              className={`flex-1 min-w-0 bg-transparent text-sm outline-none pb-0.5 border-b ${isNeu ? 'text-slate-800 placeholder:text-slate-400 border-slate-200' : 'text-white placeholder:text-white/40 border-white/20'}`}
+              style={{ fontSize: 16 }}
+            />
+
+            {selectedIconUrl && (
+              <button type="button" title="重新自动识别图标" onClick={() => setSelectedIconUrl(null)}
+                className={`shrink-0 transition-colors ${isNeu ? 'text-slate-400 hover:text-slate-700' : 'text-white/40 hover:text-white/80'}`}>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {rawUrl.trim().length > 0 && !parsed && (
+          <p className="text-yellow-400 text-xs">请输入有效的网址</p>
+        )}
+      </div>
+
+      <div className="flex shrink-0 gap-2 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
         <button type="button" onClick={onCancel}
           className={`flex-1 rounded-xl py-2 text-sm transition-colors ${isNeu ? 'text-slate-600 bg-[#e8edf5] shadow-[4px_5px_11px_rgba(151,163,180,0.46),-3px_-3px_9px_rgba(255,255,255,0.9)] hover:bg-[#edf1f7]' : 'text-white/60 bg-white/10 hover:bg-white/15'}`}>
           取消
@@ -458,6 +480,8 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
   const engineMenuRef = useRef<HTMLDivElement>(null);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const [contentHeight, setContentHeight] = useState(0);
+  const editorOpen = showAdd || editingEngine !== null;
+  const dockEditor = !viewport.isWide || viewport.isHeightConstrained || viewport.isCompactLandscape;
 
   const currentId = settings.searchEngine ?? 'bing';
   const customEngines = settings.customEngines ?? [];
@@ -477,22 +501,26 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
     if (panelRef.current) setContentHeight(panelRef.current.scrollHeight + 2);
   }, [anchorRef]);
 
-  useLayoutEffect(measureAnchor, [measureAnchor, viewport, anchorRect, showAdd, editingEngine, allEngines.length]);
+  useLayoutEffect(() => {
+    if (!editorOpen) measureAnchor();
+  }, [measureAnchor, viewport, anchorRect, editorOpen, allEngines.length]);
 
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined' || !anchorRef.current || !panelRef.current) return;
+    if (editorOpen || typeof ResizeObserver === 'undefined' || !anchorRef.current || !panelRef.current) return;
     const observer = new ResizeObserver(measureAnchor);
     observer.observe(anchorRef.current);
     observer.observe(panelRef.current);
     return () => observer.disconnect();
-  }, [anchorRef, measureAnchor]);
+  }, [anchorRef, editorOpen, measureAnchor]);
 
   const hasAnchor = anchorRect !== null;
   useLayoutEffect(() => {
-    if (hasAnchor) panelRef.current?.focus({ preventScroll: true });
-  }, [hasAnchor]);
+    if (editorOpen || hasAnchor) panelRef.current?.focus({ preventScroll: true });
+  }, [editorOpen, hasAnchor]);
 
-  const placement = anchorRect && resolveSearchEnginePanelLayout(anchorRect, viewport, contentHeight);
+  const placement = !editorOpen && anchorRect
+    ? resolveSearchEnginePanelLayout(anchorRect, viewport, contentHeight)
+    : null;
 
   // 点击面板外部关闭
   useEffect(() => {
@@ -569,9 +597,10 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
   // React Portal 事件仍按组件树冒泡，因此同时阻止指针事件回到 WidgetGridCell，
   // 避免在面板内操作时触发长按菜单或组件拖拽。
   return createPortal(
-    /* 透明全屏遮罩，捕获点击关闭 */
     <div
-      className={`fixed ${aboveSearchScreen ? 'z-[510]' : 'z-[200]'}`}
+      className={`fixed ${aboveSearchScreen ? 'z-[510]' : 'z-[200]'} ${
+        editorOpen ? `flex justify-center bg-black/40 ${dockEditor ? 'items-end' : 'items-center p-3'}` : ''
+      }`}
       style={{
         left: viewport.visual.left,
         top: viewport.visual.top,
@@ -584,19 +613,24 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
       onPointerUp={(event) => event.stopPropagation()}
       onPointerCancel={(event) => event.stopPropagation()}
     >
-      {/* 面板本体：测量高度后动态决定向上/向下展开 */}
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="选择搜索引擎"
+        aria-label={editingEngine ? '编辑搜索引擎' : showAdd ? '添加搜索引擎' : '选择搜索引擎'}
         tabIndex={-1}
-        className={`fixed overflow-y-auto overscroll-contain rounded-2xl outline-none liquid-panel ${placement?.upward ? 'animate-drop-up' : 'animate-drop-down'}`}
+        className={`rounded-2xl outline-none liquid-panel ${
+          editorOpen
+            ? `flex max-h-full w-full max-w-md flex-col overflow-hidden ${dockEditor ? 'rounded-b-none' : ''}`
+            : `fixed overflow-y-auto overscroll-contain ${placement?.upward ? 'animate-drop-up' : 'animate-drop-down'}`
+        }`}
         style={{
-          display: placement ? undefined : 'none',
-          left: placement?.left,
-          width: placement?.width,
-          ...placement?.position,
+          ...(editorOpen ? {} : {
+            display: placement ? undefined : 'none',
+            left: placement?.left,
+            width: placement?.width,
+            ...placement?.position,
+          }),
           ...(isLiquid ? {} : {
             background: isNeu ? '#e8edf5' : 'rgba(28,28,32,0.94)',
             backdropFilter: isNeu ? undefined : 'blur(24px)',
@@ -609,7 +643,7 @@ const SearchEnginePanel: React.FC<SearchEnginePanelProps> = ({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {showAdd || editingEngine ? (
+        {editorOpen ? (
           <EngineEditorForm
             key={editingEngine?.id ?? 'new-engine'}
             initialEngine={editingEngine ?? undefined}

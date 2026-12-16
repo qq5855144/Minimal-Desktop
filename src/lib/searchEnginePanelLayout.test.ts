@@ -33,7 +33,7 @@ describe('search engine panel placement', () => {
     });
   });
 
-  it('keeps the editor in a scrollable panel when the keyboard limits both sides', () => {
+  it('keeps the list in a scrollable panel when the keyboard limits both sides', () => {
     const viewport = resolveViewportGeometry({
       layoutWidth: 690, layoutHeight: 380, visualHeight: 118, visualOffsetTop: 52,
     });
