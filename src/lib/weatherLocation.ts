@@ -1,14 +1,30 @@
 import { z } from 'zod';
 import { weatherCitySchema, readWeatherCity, saveWeatherCity, type WeatherCity } from './weather';
 
+const ATTEMPT_KEY = 'md-weather-location-attempt-v1';
+const AUTO_RETRY_INTERVAL = 30 * 60_000;
+const DENIED_MESSAGE = '请在浏览器设置中允许定位';
 let pending: Promise<void> | null = null;
-let attemptedAt: number | null = null;
 let lastError: unknown = null;
 
 class LocationError extends Error {
   constructor(public code: number, message: string) { super(message); }
 }
-export function resetWeatherLocationRetry(): void { lastError = null; attemptedAt = null; }
+interface LocationAttempt { attemptedAt: number; denied: boolean }
+function readAttempt(): LocationAttempt | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(ATTEMPT_KEY) ?? '');
+    if (!stored || typeof stored.attemptedAt !== 'number' || typeof stored.denied !== 'boolean') return null;
+    return { attemptedAt: stored.attemptedAt, denied: stored.denied };
+  } catch { return null; }
+}
+function saveAttempt(attempt: LocationAttempt | null): void {
+  try {
+    if (attempt) localStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempt));
+    else localStorage.removeItem(ATTEMPT_KEY);
+  } catch { /* 隐私模式或存储不可用 */ }
+}
+export function resetWeatherLocationRetry(): void { lastError = null; saveAttempt(null); }
 function devicePosition(highAccuracy = false): Promise<WeatherCity> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) { reject(new LocationError(2, '当前浏览器无法定位')); return; }
@@ -16,7 +32,7 @@ function devicePosition(highAccuracy = false): Promise<WeatherCity> {
       name: '附近天气', source: 'device',
       latitude: Math.round(coords.latitude * 100) / 100,
       longitude: Math.round(coords.longitude * 100) / 100,
-    }), (error) => reject(new LocationError(error.code, error.code === 1 ? '请在浏览器设置中允许定位' : error.code === 3 ? '定位超时，点击重试' : '暂时无法定位，请检查系统定位开关')),
+    }), (error) => reject(new LocationError(error.code, error.code === 1 ? DENIED_MESSAGE : error.code === 3 ? '定位超时，点击重试' : '暂时无法定位，请检查系统定位开关')),
     { timeout: highAccuracy ? 15_000 : 8_000, maximumAge: highAccuracy ? 0 : 600_000, enableHighAccuracy: highAccuracy });
   });
 }
@@ -68,17 +84,28 @@ async function currentCity(): Promise<WeatherCity> {
 }
 
 // Geolocation is a required manifest permission in Chromium; the browser manages consent.
+// An automatic lookup only runs until a device fix is stored: browsers like Firefox ask for the
+// geolocation permission again for every new document, so entering the desktop must reuse the
+// saved coordinates instead of repeatedly requesting the permission.
 export function locateWeather(userGesture = false): Promise<void> {
   if (pending) return pending;
-  if (!userGesture && lastError && !(lastError instanceof LocationError && lastError.code !== 1)) return Promise.reject(lastError);
-  if (!userGesture && attemptedAt !== null && Date.now() - attemptedAt < 30 * 60_000) return lastError ? Promise.reject(lastError) : Promise.resolve();
+  if (!userGesture) {
+    if (readWeatherCity()?.source === 'device') return Promise.resolve();
+    const attempt = readAttempt();
+    if (attempt?.denied) return Promise.reject(new LocationError(1, DENIED_MESSAGE));
+    if (attempt && Date.now() - attempt.attemptedAt < AUTO_RETRY_INTERVAL) return lastError ? Promise.reject(lastError) : Promise.resolve();
+  }
   lastError = null;
-  attemptedAt = Date.now();
   const initialCity = JSON.stringify(readWeatherCity());
   pending = (async () => {
     const city = await currentCity();
     // A city selected while permission/location was pending takes precedence.
     if (JSON.stringify(readWeatherCity()) === initialCity) saveWeatherCity(city);
-  })().catch((error) => { lastError = error; throw error; }).finally(() => { pending = null; });
+    saveAttempt(null);
+  })().catch((error) => {
+    lastError = error;
+    saveAttempt({ attemptedAt: Date.now(), denied: error instanceof LocationError && error.code === 1 });
+    throw error;
+  }).finally(() => { pending = null; });
   return pending;
 }

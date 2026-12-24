@@ -1,17 +1,20 @@
 import manifest from '../../public/manifest.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-async function setup() {
+async function setup(values = new Map<string, string>()) {
   vi.resetModules();
-  const values = new Map<string, string>();
-  vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ city: '厦门市', latitude: 24.48, longitude: 118.09 }) }));
   vi.stubGlobal('window', { dispatchEvent: vi.fn() });
   const getCurrentPosition = vi.fn();
   vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
   const service = await import('./weatherLocation');
   const weather = await import('./weather');
-  return { ...service, ...weather, getCurrentPosition };
+  return { ...service, ...weather, getCurrentPosition, values };
 }
 afterEach(() => { vi.unstubAllGlobals(); });
 describe('automatic weather location', () => {
@@ -35,6 +38,28 @@ describe('automatic weather location', () => {
     expect(service.getCurrentPosition).toHaveBeenCalledTimes(1);
     await expect(service.locateWeather(true)).rejects.toThrow('允许定位');
     expect(service.getCurrentPosition).toHaveBeenCalledTimes(2);
+  });
+  it('reuses the stored device location when the desktop opens again', async () => {
+    const first = await setup();
+    first.getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 24.48, longitude: 118.09 } }));
+    await first.locateWeather();
+    expect(first.getCurrentPosition).toHaveBeenCalledTimes(1);
+    const reopened = await setup(first.values);
+    await reopened.locateWeather();
+    expect(reopened.getCurrentPosition).not.toHaveBeenCalled();
+    expect(reopened.readWeatherCity()).toMatchObject({ source: 'device', latitude: 24.48, longitude: 118.09 });
+  });
+  it('remembers a denied permission across desktop visits until the user retries', async () => {
+    const first = await setup();
+    first.getCurrentPosition.mockImplementation((_success, failure) => failure({ code: 1 }));
+    await expect(first.locateWeather()).rejects.toThrow('允许定位');
+    const reopened = await setup(first.values);
+    await expect(reopened.locateWeather()).rejects.toThrow('允许定位');
+    expect(reopened.getCurrentPosition).not.toHaveBeenCalled();
+    reopened.getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 24.48, longitude: 118.09 } }));
+    await reopened.locateWeather(true);
+    expect(reopened.getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(reopened.readWeatherCity()?.source).toBe('device');
   });
   it('does not overwrite a city chosen while a location request was pending', async () => {
     const service = await setup();

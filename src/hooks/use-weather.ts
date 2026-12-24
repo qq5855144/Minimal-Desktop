@@ -19,7 +19,7 @@ export function useWeather(preview = false) {
     finally { if (request === locationVersion.current) setLocating(false); }
   }, []);
   useEffect(() => {
-    if (preview || city?.source === 'manual') { setLocating(false); setLocationError(''); return; }
+    if (preview || city?.source === 'manual' || city?.source === 'device') { setLocating(false); setLocationError(''); return; }
     const update = () => { if (document.visibilityState === 'visible') void locate(false); };
     update();
     const timer = setInterval(update, WEATHER_TTL);
@@ -27,7 +27,7 @@ export function useWeather(preview = false) {
     return () => { ++locationVersion.current; setLocating(false); clearInterval(timer); document.removeEventListener('visibilitychange', update); };
   }, [city?.source, locate, preview]);
   useEffect(() => {
-    if (preview || city?.source === 'manual' || !navigator.permissions?.query) return;
+    if (preview || city?.source === 'manual' || city?.source === 'device' || !navigator.permissions?.query) return;
     let active = true;
     let permission: PermissionStatus | undefined;
     const changed = () => {
