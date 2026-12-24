@@ -140,12 +140,14 @@ addons.mozilla.org 商店，仅随本仓库 Release 分发）。安装后附加�
 `moz-extension://<UUID>/` 跨重启保持不变，位置授权确认一次即可长期复用。
 
 该产物由 `.github/workflows/extension-build.yml` 的 `sign-firefox-unlisted` job 生成，
-与 listed 发布共用 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET` 两个 Secrets。本地也可以自行签名：
+与 listed 发布共用 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET` 两个 Secrets。本地也可以自行签名
+（`web-ext` 不在项目依赖中，下面用 `npx` 临时拉取 v8）：
 
 ```bash
 pnpm build:ext
-web-ext sign --source-dir dist-ext --artifacts-dir xpi-artifacts --channel unlisted \
-  --api-key "$FIREFOX_API_KEY" --api-secret "$FIREFOX_API_SECRET"``
+npx --yes web-ext@8 sign --source-dir dist-ext --artifacts-dir xpi-artifacts --channel unlisted \
+  --api-key "$FIREFOX_API_KEY" --api-secret "$FIREFOX_API_SECRET"
+```
 
 Web 版默认不执行第三方 JSONP 搜索建议脚本。如需 Web 搜索建议，可在构建时把 `VITE_SUGGEST_API_URL` 指向同源 JSON API；响应格式为 `{ "suggestions": ["..."] }` 或 `{ "data": ["..."] }`。
 
