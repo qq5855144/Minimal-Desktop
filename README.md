@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | Chrome / Chromium | `minimal-desktop-extension-*.zip` | 解压后打开扩展管理页（Chrome 为 `chrome://extensions/`），开启「开发者模式」，点击「加载已解压的扩展程序」，选择含 `manifest.json` 的目录。 |
 | 支持本地 CRX 安装的 Chromium 浏览器 | `minimal-desktop-extension-*.crx` | 在浏览器的扩展管理页导入下载的 CRX 文件并确认安装。浏览器限制 CRX 侧载时，可使用上面的 ZIP 方式。 |
-| Firefox（临时测试） | `minimal-desktop-extension-*.zip` | 解压后打开 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录内的 `manifest.json`。重启 Firefox 后需重新加载。 |
+| Firefox（临时测试） | `minimal-desktop-extension-*.zip` | 解压后打开 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录内的 `manifest.json`。重启 Firefox 后需重新加载，位置等站点权限也会重新询问；长期使用请改用签名 XPI 持久安装（见下文「Firefox 说明」）。 |
 
 ## 基础操作
 
@@ -124,6 +124,17 @@ node scripts/crx3.mjs verify --crx extension.crx --manifest dist-ext/manifest.js
 
 签名私钥只能放入被忽略的 `.private/` 目录或 GitHub Actions 的 `CRX_PRIVATE_KEY`
 Secret，禁止提交到仓库。Chrome 稳定版可能受侧载策略限制；ZIP 开发者模式安装仍作为兼容方案保留。
+
+### Firefox 说明
+
+`public/manifest.json` 通过 `browser_specific_settings.gecko.id`
+（`minimal-desktop@qq5855144.github.io`）固定了附加组件 ID。Firefox 按页面 origin 保存位置等站点权限，
+而扩展页面的 origin 是 `moz-extension://<UUID>/`；只有 ID 固定，UUID 才能跨重启保持一致，已授予的位置权限才会被复用。
+
+注意 `about:debugging#/runtime/this-firefox` 的「临时载入附加组件」在关闭 Firefox 时会被卸载，
+Firefox 不保证保留该临时附加组件的 UUID 映射，重新载入后地址仍可能变化并重新询问位置授权。
+需要持久保留权限时，请安装签名后的 XPI（按 Firefox Add-ons 正式版安装，或本地运行
+`web-ext build` + `web-ext sign` 向 AMO 申请签名），而不是使用临时载入。
 
 Web 版默认不执行第三方 JSONP 搜索建议脚本。如需 Web 搜索建议，可在构建时把 `VITE_SUGGEST_API_URL` 指向同源 JSON API；响应格式为 `{ "suggestions": ["..."] }` 或 `{ "data": ["..."] }`。
 
