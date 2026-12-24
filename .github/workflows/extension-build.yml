@@ -270,8 +270,8 @@ jobs:
             - ZIP：解压后打开 `chrome://extensions/` → 开启「开发者模式」→「加载已解压的扩展程序」
 
             ### 安装方式（Firefox）
-            1. 打开 `about:debugging#/runtime/this-firefox`
-            2. 点击「临时载入附加组件」，选择 zip 包内的 `manifest.json`
+            - 持久安装（推荐）：下载 `minimal-desktop-firefox-v*.xpi`，打开 `about:addons` → 右上角齿轮 →「从文件安装附加组件」，选择该 XPI。重启 Firefox 后附加组件与已授予的位置等站点权限都会保留。
+            - 临时测试：解压 ZIP 后打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」，选择解压目录内的 `manifest.json`
 
             ---
             **构建提交：** `${{ github.sha }}`
@@ -302,11 +302,13 @@ jobs:
             ### 手动安装（开发者模式）
             1. CRX3：下载 `.crx`，在允许侧载的 Chromium 系浏览器中安装
             2. ZIP：解压后在 Chrome 开发者模式中选择「加载已解压的扩展程序」
-            3. Firefox：打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」
+            3. Firefox（持久安装）：下载 `minimal-desktop-firefox-v*.xpi`，打开 `about:addons` → 右上角齿轮 →「从文件安装附加组件」，选择该 XPI
+            4. Firefox（临时测试）：打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」
 
             ### 合规说明
             - ✅ Manifest V3 标准
             - ✅ CRX3 RSA/SHA-256 完整性签名
+            - ✅ Firefox AMO unlisted 渠道签名（`.xpi` 可由正式版 Firefox 持久安装）
             - ✅ 无内联脚本，符合严格 CSP（`script-src 'self'`）
             - ✅ 最小权限：`storage` / `activeTab` / `tabs`
           files: |
@@ -506,3 +508,156 @@ jobs:
           name: amo-artifacts
           path: amo-artifacts/
           retention-days: 30
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # JOB 4: 生成 Firefox unlisted 签名的 .xpi（可持久安装）
+  # 所需 Secrets（与 JOB 3 共用）：
+  #   FIREFOX_API_KEY     — AMO JWT issuer（格式：user:xxxxx:nnn）
+  #   FIREFOX_API_SECRET  — AMO JWT secret
+  # 说明：unlisted 渠道由 AMO 自动校验并即时返回已签名的 .xpi，不进人工审核队列，
+  #       也不会出现在 addons.mozilla.org 商店中，仅随本仓库 Release 分发。
+  #       由于该 .xpi 已由 Mozilla 签名，可被 Firefox 正式版持久安装：重启浏览器后
+  #       附加组件 ID 与 moz-extension://<UUID>/ 保持不变，位置等站点权限确认一次即可复用，
+  #       不需要每次进入桌面重新授权。
+  #       （`about:debugging` 的「临时载入附加组件」在关闭 Firefox 时会被卸载，无法达到同样效果。）
+  # ══════════════════════════════════════════════════════════════════════════
+  sign-firefox-unlisted:
+    name: Sign → Firefox XPI (unlisted / self-distributed)
+    runs-on: ubuntu-latest
+    needs: build
+    if: needs.build.outputs.zip_name != ''
+
+    steps:
+      - name: Check Firefox AMO configuration
+        id: sign-config
+        shell: bash
+        env:
+          FIREFOX_API_KEY: ${{ secrets.FIREFOX_API_KEY }}
+          FIREFOX_API_SECRET: ${{ secrets.FIREFOX_API_SECRET }}
+        run: |
+          MISSING=()
+          if [ -z "$FIREFOX_API_KEY" ]; then MISSING+=("FIREFOX_API_KEY"); fi
+          if [ -z "$FIREFOX_API_SECRET" ]; then MISSING+=("FIREFOX_API_SECRET"); fi
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Firefox AMO 凭据未配置，跳过 unlisted XPI 签名。缺少：${MISSING[*]}"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download artifact
+        if: steps.sign-config.outputs.available == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: minimal-desktop-extension
+
+      - name: Setup Node
+        if: steps.sign-config.outputs.available == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install web-ext
+        if: steps.sign-config.outputs.available == 'true'
+        run: npm install -g web-ext@8
+
+      - name: Unpack release ZIP for signing
+        if: steps.sign-config.outputs.available == 'true'
+        run: |
+          mkdir -p xpi-src
+          unzip -q "${{ needs.build.outputs.zip_name }}" -d xpi-src
+          test -f xpi-src/manifest.json
+          node -e "
+            const m = require('./xpi-src/manifest.json');
+            const id = m.browser_specific_settings?.gecko?.id;
+            if (!id) { console.error('❌ manifest 缺少 browser_specific_settings.gecko.id，无法签名'); process.exit(1); }
+            console.log('待签名版本:', m.version);
+            console.log('附加组件 ID:', id);
+          "
+
+      - name: Sign XPI (unlisted channel)
+        id: sign
+        if: steps.sign-config.outputs.available == 'true'
+        env:
+          # 通过环境变量传凭据，避免出现在命令行和日志中
+          WEB_EXT_API_KEY: ${{ secrets.FIREFOX_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.FIREFOX_API_SECRET }}
+        run: |
+          set +e
+          web-ext sign \
+            --source-dir xpi-src \
+            --artifacts-dir xpi-artifacts \
+            --channel unlisted \
+            --timeout 300000 \
+            --no-input 2>&1 | tee sign.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$STATUS" -eq 0 ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "✅ unlisted 签名完成"
+            ls -lh xpi-artifacts
+            exit 0
+          fi
+
+          # 同一版本重复提交（例如工作流重跑）在 AMO 侧会报 already exists，
+          # 这种情况只提示、不失败，避免把已完成的发布链路刷红。
+          if grep -qiE "already exists|already been uploaded" sign.log; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::该版本已在 AMO（unlisted）签名过，本次跳过签名：$(grep -iE 'already exists|already been uploaded' sign.log | tail -n 1)"
+            exit 0
+          fi
+
+          echo "signed=false" >> "$GITHUB_OUTPUT"
+          echo "::error::web-ext sign 失败，详见上方日志"
+          exit "$STATUS"
+
+      - name: Prepare signed XPI
+        id: prepare
+        if: steps.sign.outputs.signed == 'true'
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          SRC=$(ls xpi-artifacts/*.xpi 2>/dev/null | head -n 1)
+          if [ -z "$SRC" ]; then
+            echo "::error::web-ext 未产出 .xpi（检查 AMO 签名日志）"
+            exit 1
+          fi
+          DEST="minimal-desktop-firefox-v${VERSION}.xpi"
+          cp "$SRC" "$DEST"
+          # 确认 Mozilla 签名确实写入包内
+          unzip -l "$DEST" | grep -qi "META-INF/cose.sig" || {
+            echo "::error::${DEST} 内未找到 META-INF/cose.sig，签名无效"
+            exit 1
+          }
+          echo "✅ 已签名 XPI：${DEST}（$(du -sh "$DEST" | cut -f1)）"
+          echo "xpi_name=${DEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload signed XPI artifact
+        if: steps.sign.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: minimal-desktop-firefox-xpi
+          path: ${{ steps.prepare.outputs.xpi_name }}
+          retention-days: 30
+
+      - name: Attach XPI to GitHub Release
+        if: steps.sign.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XPI_NAME: ${{ steps.prepare.outputs.xpi_name }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+        run: |
+          REPO="${{ github.repository }}"
+          ATTACHED=0
+          # 正式版 Release 与 main 分支滚动版 latest 都附上 XPI（存在才上传）
+          for TAG in "$RELEASE_TAG" latest; do
+            [ -z "$TAG" ] && continue
+            if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$XPI_NAME" --repo "$REPO" --clobber
+              echo "✅ 已附加 ${XPI_NAME} → Release ${TAG}"
+              ATTACHED=1
+            fi
+          done
+          if [ "$ATTACHED" -eq 0 ]; then
+            echo "::warning::未找到可附加的 Release（tag: ${RELEASE_TAG:-<none>} / latest）"
+          fi
