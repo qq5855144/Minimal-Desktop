@@ -5,6 +5,12 @@
   "version": "1.2.87",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4u6qdgBxGFu/fakP86Mpa1H3wOkbUyGoXnB6Z6BtG02ej38XqIs0fla6umoMk6YZ0dvvCwFAOXjFHo7c7tupdweSSW+9UB4dhbH8FYeGmPghnMD0m8xcnBFVJ9KuFrsqentnbNHnOUrrts/ekvn4tvRfWjhn7yOnPZ65wXBjb531HGadwfiGckuWURScffMdszfGF3OyIK2wOC/SIX1HA9bdHH7nrpZy/63WvOisZafzqrdrCkMBYKlPe9+eV7pTDUlDg+UqZ3uXQwEQ6ZXZszDklphrBJvtyTHQy6VVcGPZYptogQVyBCc6tLl3eft8ALy3A7ghOxRPEsBT1UotjQIDAQAB",
   "description": "An iOS-style new tab desktop with widgets, wallpapers, search, and folders.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "minimal-desktop@qq5855144.github.io",
+      "strict_min_version": "121.0"
+    }
+  },
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
