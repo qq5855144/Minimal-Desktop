@@ -24,7 +24,8 @@
 | --- | --- | --- |
 | Chrome / Chromium | `minimal-desktop-extension-*.zip` | 解压后打开扩展管理页（Chrome 为 `chrome://extensions/`），开启「开发者模式」，点击「加载已解压的扩展程序」，选择含 `manifest.json` 的目录。 |
 | 支持本地 CRX 安装的 Chromium 浏览器 | `minimal-desktop-extension-*.crx` | 在浏览器的扩展管理页导入下载的 CRX 文件并确认安装。浏览器限制 CRX 侧载时，可使用上面的 ZIP 方式。 |
-| Firefox（临时测试） | `minimal-desktop-extension-*.zip` | 解压后打开 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录内的 `manifest.json`。重启 Firefox 后需重新加载，位置等站点权限也会重新询问；长期使用请改用签名 XPI 持久安装（见下文「Firefox 说明」）。 |
+| Firefox（持久安装，推荐） | `minimal-desktop-firefox-*.xpi` | 下载后在 `about:addons` 右上角齿轮选择「从文件安装附加组件」，选中该 XPI。由 AMO 的 unlisted 渠道签名，重启 Firefox 后附加组件与已授予的位置权限都会保留。 |
+| Firefox（临时测试） | `minimal-desktop-extension-*.zip` | 解压后打开 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录内的 `manifest.json`。重启 Firefox 后需重新加载，位置等站点权限也会重新询问；长期使用请改用上面的签名 XPI。 |
 
 ## 基础操作
 
@@ -133,8 +134,18 @@ Secret，禁止提交到仓库。Chrome 稳定版可能受侧载策略限制；Z
 
 注意 `about:debugging#/runtime/this-firefox` 的「临时载入附加组件」在关闭 Firefox 时会被卸载，
 Firefox 不保证保留该临时附加组件的 UUID 映射，重新载入后地址仍可能变化并重新询问位置授权。
-需要持久保留权限时，请安装签名后的 XPI（按 Firefox Add-ons 正式版安装，或本地运行
-`web-ext build` + `web-ext sign` 向 AMO 申请签名），而不是使用临时载入。
+需要持久保留权限时，请安装签名后的 XPI：Release 里的 `minimal-desktop-firefox-v*.xpi`
+由 CI 通过 AMO 的 **unlisted** 渠道签名并即时返回（不进人工审核队列，也不会出现在
+addons.mozilla.org 商店，仅随本仓库 Release 分发）。安装后附加组件 ID 与
+`moz-extension://<UUID>/` 跨重启保持不变，位置授权确认一次即可长期复用。
+
+该产物由 `.github/workflows/extension-build.yml` 的 `sign-firefox-unlisted` job 生成，
+与 listed 发布共用 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET` 两个 Secrets。本地也可以自行签名：
+
+```bash
+pnpm build:ext
+web-ext sign --source-dir dist-ext --artifacts-dir xpi-artifacts --channel unlisted \
+  --api-key "$FIREFOX_API_KEY" --api-secret "$FIREFOX_API_SECRET"``
 
 Web 版默认不执行第三方 JSONP 搜索建议脚本。如需 Web 搜索建议，可在构建时把 `VITE_SUGGEST_API_URL` 指向同源 JSON API；响应格式为 `{ "suggestions": ["..."] }` 或 `{ "data": ["..."] }`。
 
