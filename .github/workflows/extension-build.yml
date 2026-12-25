@@ -180,8 +180,15 @@ jobs:
             const m = JSON.parse(require('fs').readFileSync('./dist-ext/manifest.json','utf8'));
             if (m.manifest_version !== 3) { console.error('❌ manifest_version 不是 3'); process.exit(1); }
             if (!m.chrome_url_overrides?.newtab) { console.error('❌ chrome_url_overrides.newtab 未声明'); process.exit(1); }
+            if (!m.background?.service_worker) { console.error('❌ background.service_worker 缺失（Chrome MV3 需要）'); process.exit(1); }
+            if (!Array.isArray(m.background?.scripts) || !m.background.scripts.includes(m.background.service_worker)) {
+              console.error('❌ background.scripts 缺失或与 service_worker 不一致：Firefox 不支持 background.service_worker，缺少会被判定为损坏的附加组件');
+              process.exit(1);
+            }
+            if (!m.browser_specific_settings?.gecko?.id) { console.error('❌ 缺少 browser_specific_settings.gecko.id（Firefox 需要）'); process.exit(1); }
             console.log('✅ manifest_version: 3');
             console.log('✅ chrome_url_overrides.newtab:', m.chrome_url_overrides.newtab);
+            console.log('✅ background.scripts + service_worker 双配置（Chrome / Firefox 兼容）');
           "
 
           python3 - <<'PYEOF'
@@ -272,6 +279,7 @@ jobs:
             ### 安装方式（Firefox）
             - 持久安装（推荐）：下载 `minimal-desktop-firefox-v*.xpi`，打开 `about:addons` → 右上角齿轮 →「从文件安装附加组件」，选择该 XPI。重启 Firefox 后附加组件与已授予的位置等站点权限都会保留。
             - 临时测试：解压 ZIP 后打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」，选择解压目录内的 `manifest.json`
+            - 若未看到 `.xpi`：仓库未配置 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET` Secrets 时不会生成签名 XPI，Firefox 正式版会把未签名的 ZIP/CRX 报为「已损坏」；请改用临时测试方式，或配置 Secrets 后重新运行构建。
 
             ---
             **构建提交：** `${{ github.sha }}`
@@ -304,6 +312,7 @@ jobs:
             2. ZIP：解压后在 Chrome 开发者模式中选择「加载已解压的扩展程序」
             3. Firefox（持久安装）：下载 `minimal-desktop-firefox-v*.xpi`，打开 `about:addons` → 右上角齿轮 →「从文件安装附加组件」，选择该 XPI
             4. Firefox（临时测试）：打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」
+            5. 若 Release 未附带 `.xpi`（未配置 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET` 时），请使用第 4 步；Firefox 正式版不允许安装未签名 XPI，会提示「附加组件已损坏」
 
             ### 合规说明
             - ✅ Manifest V3 标准

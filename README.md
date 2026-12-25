@@ -139,6 +139,12 @@ Firefox 不保证保留该临时附加组件的 UUID 映射，重新载入后地
 addons.mozilla.org 商店，仅随本仓库 Release 分发）。安装后附加组件 ID 与
 `moz-extension://<UUID>/` 跨重启保持不变，位置授权确认一次即可长期复用。
 
+Firefox 不支持 Chrome MV3 的 `background.service_worker`，因此 `public/manifest.json` 的
+`background` 同时声明 `scripts`（Firefox 事件页）与 `service_worker`（Chrome Service Worker）；
+若只声明 `service_worker`，Firefox 会判定清单无效并提示附加组件已损坏。
+如果 Release 中没有 `.xpi` 文件，说明仓库 Secrets 未配置 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET`，
+此时请按上面的临时测试方式载入解压后的 `manifest.json`（Firefox 正式版不允许安装未签名 XPI）。
+
 该产物由 `.github/workflows/extension-build.yml` 的 `sign-firefox-unlisted` job 生成，
 与 listed 发布共用 `FIREFOX_API_KEY` / `FIREFOX_API_SECRET` 两个 Secrets。本地也可以自行签名
 （`web-ext` 不在项目依赖中，下面用 `npx` 临时拉取 v8）：
